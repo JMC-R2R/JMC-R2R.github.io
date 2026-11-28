@@ -113,8 +113,21 @@
   summary::after{content:"+";color:var(--blue);font-weight:900;font-size:20px;line-height:1}
   details[open] summary::after{content:"–"}
   details p{color:var(--muted);margin-top:10px;font-size:15.5px}
-  .cta-band{text-align:center}
-  .cta-band a.btn{display:inline-block;margin-top:22px;font-weight:900;font-size:18px;color:#0F0F12;background:var(--blue);border-radius:12px;padding:16px 28px;text-decoration:none}
+  .cta-band{padding-top:120px}
+  .jose-cta{position:relative;display:flex;align-items:flex-end;gap:24px;background:var(--blue);color:#0F0F12;border-radius:20px;padding:40px 0 0 44px;overflow:visible}
+  .jose-cta .copy{flex:1;padding-bottom:40px;max-width:560px}
+  .jose-cta h2{color:#0F0F12;margin:0}
+  .jose-cta p{margin:12px 0 0;font-size:17px;line-height:1.55;color:#0F0F12}
+  .jose-cta a.btn{display:inline-block;margin-top:22px;font-weight:900;font-size:18px;color:#fff;background:#0F0F12;border-radius:12px;padding:16px 28px;text-decoration:none}
+  .jose-cta .sig{margin-top:22px;font-size:15px;line-height:1.35}
+  .jose-cta .sig b{font-weight:900}
+  .jose-cta img{width:300px;height:auto;display:block;margin:-130px 48px 0 auto;align-self:flex-end}
+  @media(max-width:720px){
+    .cta-band{padding-top:90px}
+    .jose-cta{flex-direction:column-reverse;align-items:stretch;padding:0 24px;gap:0;text-align:left}
+    .jose-cta img{width:170px;margin:-80px auto 0}
+    .jose-cta .copy{padding:20px 0 30px}
+  }
   footer{padding:30px 0 40px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
   footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
@@ -348,8 +361,15 @@
 
   <section class="cta-band">
     <div class="wrap">
-      <h2>See where you stand in 30 seconds.</h2>
-      <a class="btn" href="#audit-form">Get my free audit</a>
+      <div class="jose-cta">
+        <div class="copy">
+          <h2>See where you stand in 30 seconds.</h2>
+          <p>Fill in the form and your audit lands in your inbox within minutes. I'll show you where you rank, who's beating you and exactly what to fix first. No lock-in, no hard sell.</p>
+          <a class="btn" href="#audit-form">Get my free audit &rarr;</a>
+          <div class="sig"><b>Jose Chavez</b><br>Owner, Ready to Rank</div>
+        </div>
+        <img src="jose.png" alt="Jose Chavez, owner of Ready to Rank" loading="lazy">
+      </div>
     </div>
   </section>
 </main>
