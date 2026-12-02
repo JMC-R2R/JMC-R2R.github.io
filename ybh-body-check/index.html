@@ -124,7 +124,13 @@ nav{display:flex;gap:22px;flex-wrap:wrap;color:var(--purple);font-size:15px;flex
 .match strong{font-family:var(--head);font-weight:900;color:var(--purple);font-size:22px;line-height:1.2;display:block;margin:2px 0 6px}
 .match p{margin:0 0 12px}
 .match .ctas{display:flex;gap:10px;flex-wrap:wrap}
-.also{margin:12px 0 0;font-size:14px;color:var(--text)}
+.alsos{margin:0 0 12px}.alsos-h{font:900 16px var(--head);color:var(--ink);margin:4px 0 8px}
+.alsos-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.acard{background:var(--white);border:2px solid var(--lavender);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;align-items:flex-start}
+.acard small{color:var(--sage);font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.acard strong{font-family:var(--head);font-weight:900;color:var(--purple);font-size:18px;line-height:1.2;margin:2px 0 6px}
+.acard p{margin:0 0 12px;font-size:14px;flex:1}
+.guide-note{font-size:13px;color:var(--muted);margin:0 0 12px}
 .also-ybh{font-size:14px;color:var(--muted);margin:0 0 12px}
 .disc{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
 .sent{display:flex;gap:10px;align-items:center;background:var(--sage-2);border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:12px}
@@ -296,27 +302,34 @@ function calc(a,who){
   const conds=(a[6]||[]).slice().sort((x,y)=>x-y).map(i=>Q[6].o[i][1]).filter(c=>c!=="none");
   let ptype=a[1]==null?null:Q[1].o[a[1]][1]; if(ptype==="none")ptype=null;
   const pref=Q[8].o[a[8]][1], dur=Q[7].o[a[7]][1];
-  let key,also,reason;
-  if(conds.length){const c=COND[conds[0]];key=c.m;also=c.also;reason=`You told us you're managing ${c.lbl}.`;
-    if(pref==="class"&&c.cls){also=key;key=c.cls}
-    if(conds.length>1){const c2=COND[conds[1]];if(c2.m!==key)also=c2.m}}
-  else if(flagged||total<80){
-    if(low.n==="Pain"){const p=PAIN[ptype||"unsure"];key=p.m;also=p.also;reason=`Pain scored lowest for you, and you described it as ${p.d}.`}
-    else{const x=AREA[low.n];key=x.m;also=x.also;reason=`${low.n} scored lowest for you.`}
-    if(pref==="class"&&(key==="ep"||key==="myo")){also=key;key="cls_pilates"}}
+  let key,reason;const alsos=[];
+  const add=(k,f)=>{if(k&&k!==key&&!alsos.some(x=>x.k===k)&&alsos.length<2)alsos.push({k,f})};
+  const svcOf=p=>p.n==="Pain"?PAIN[ptype||"unsure"].m:AREA[p.n].m;
+  const sorted=parts.slice().sort((x,y)=>x.v-y.v);
+  if(conds.length&&!flagged){const c=COND[conds[0]];key=c.m;reason=`You told us you're managing ${c.lbl}.`;
+    if(pref==="class"&&c.cls){add(key,c.lbl);key=c.cls}
+    add(c.also,c.lbl);if(conds.length>1)add(COND[conds[1]].m,COND[conds[1]].lbl)}
+  else if(flagged||total<80){let own;
+    if(low.n==="Pain"){const p=PAIN[ptype||"unsure"];key=p.m;own=p.also;reason=`Pain scored lowest for you, and you described it as ${p.d}.`}
+    else{const x=AREA[low.n];key=x.m;own=x.also;reason=`${low.n} scored lowest for you.`}
+    if(pref==="class"&&(key==="ep"||key==="myo")){add(key,low.n.toLowerCase());key="cls_pilates"}
+    conds.forEach(c=>{const C=COND[c];add(C.m===key?C.also:C.m,C.lbl)});
+    sorted.slice(1).filter(p=>p.v<=7).forEach(p=>add(svcOf(p),p.n.toLowerCase()));
+    add(own,low.n.toLowerCase())}
   else{reason="You're going well across the board.";
-    if(pref==="one"){key="ep";also="cls_pilates"}else{key="cls_pilates";also="cls_perf"}}
-  if(also===key)also=null;
+    if(pref==="one"){key="ep";add("cls_pilates")}else{key="cls_pilates";add("cls_perf")}}
   const m={...SV[key],why:reason+" "+SV[key].what};
   const prio=(dur>=3||total<40||low.v===0)?["Book soon","var(--low)"]:(dur>=2||total<60||flagged||conds.length)?["Worth a check","var(--ok)"]:["Ready when you are","var(--good)"];
-  return {parts,total,band,low,m,also:also?SV[also]:null,prio,who,a,flagged,
+  return {parts,total,band,low,m,also:alsos.map(x=>({...SV[x.k],f:x.f})),prio,who,a,flagged,
     condTxt:conds.length?conds.map(c=>COND[c].lbl).join(", "):"None",
     painTxt:ptype?PAIN[ptype].d:"No pain",durTxt:Q[7].o[a[7]][0],prefTxt:Q[8].o[a[8]][0]};
 }
 function color(v){return v>=14?"var(--good)":v>7?"var(--ok)":"var(--low)"}
 function ring(t){const r=64,c=2*Math.PI*r;return `<div class="ring"><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--lavender-2)" stroke-width="14"/><circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--purple)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${c*t/100} ${c}"/></svg><div class="n"><b>${t}</b><span>out of 100</span></div></div>`}
 function bars(parts){return `<div class="bars">${parts.map(p=>`<div class="bar-row"><span>${p.n}</span><span class="tr"><i style="width:${p.v*5}%;background:${color(p.v)}"></i></span><em>${p.v}/20</em></div>`).join("")}</div>`}
-function alsoBlock(r){return r.also?`<p class="also"><b>Also worth a look:</b> ${r.also.svc}</p>`:""}
+function forLbl(f){if(!f)return "Another option";return AREAS.some(a=>a.toLowerCase()===f)?`For your ${f} score`:`For ${f}`}
+function alsoBlock(r){return r.also.length?`<div class="alsos"><p class="alsos-h">Also worth a look</p><div class="alsos-g">${r.also.map(x=>`<div class="acard"><small>${forLbl(x.f)}</small><strong>${x.svc}</strong><p>${x.what}</p><span class="pill pill-line pill-sm">${x.cta}</span></div>`).join("")}</div></div>`:""}
+const GUIDE_NOTE=`<p class="guide-note">This is a guide to where you could start, not a diagnosis. Not sure? Call us on (03) 8578 6544 and we'll help you choose.</p>`;
 const ALSO_YBH=`<p class="also-ybh">Also at Your Body Hub: Infrared Sauna and Colonic Hydrotherapy.</p>`;
 function prog(n,l){$("#bar").style.width=n+"%";$("#steplbl").textContent=l}
 function render(){
@@ -354,7 +367,7 @@ function render(){
     const r=done; prog(100,"Done");
     stage.innerHTML=`<div class="score">${ring(r.total)}<div><div class="area">Thanks ${esc(r.who.name.trim())}</div><p class="band-lbl">${r.band[1]}</p><span class="lede">Your score shows how you rated 5 areas today. A higher score means you rated them better.</span></div></div>${r.flagged&&r.total>=60?`<div class="ihi" style="margin:0 0 4px"><span class="tick">${TICK}</span>Your ${r.low.n.toLowerCase()} score is low (${r.low.v}/20), so that's where we'd start.</div>`:""}
       ${bars(r.parts)}
-      <div class="match"><small>Your match</small><strong>${r.m.svc}</strong><p>${r.m.why}</p><div class="ctas"><span class="pill pill-fill pill-sm">${r.m.cta}</span><span class="pill pill-line pill-sm">(03) 8578 6544</span></div>${alsoBlock(r)}</div>
+      <div class="match"><small>Where to start</small><strong>${r.m.svc}</strong><p>${r.m.why}</p><div class="ctas"><span class="pill pill-fill pill-sm">${r.m.cta}</span><span class="pill pill-line pill-sm">(03) 8578 6544</span></div></div>${alsoBlock(r)}${GUIDE_NOTE}
       ${ALSO_YBH}
       <div class="sent"><span class="tick">${TICK}</span>We've emailed a copy to ${esc(r.who.email)}.</div>
       <p class="disc">Your Body Score is general guidance based on your own answers. It isn't a diagnosis or a clinical assessment. Our practitioners can give you advice about your own situation.</p>
@@ -374,7 +387,7 @@ function emailView(r){
       <p>Thanks for taking the Body Check. Here's your result and what we'd suggest next.</p>
       <div class="mscore"><b>${r.total}</b><div><span>out of 100</span><br><strong style="font-family:var(--head);font-size:18px;color:var(--ink)">${r.band[1]}</strong></div></div><p style="font-size:14px;color:var(--muted);text-align:center">Your score shows how you rated 5 areas today. A higher score means you rated them better.</p>
       ${bars(r.parts)}
-      <div class="match"><small>Our suggestion</small><strong>${r.m.svc}</strong><p>${r.m.why}</p><div class="ctas"><span class="pill pill-fill pill-sm">${r.m.cta}</span></div>${alsoBlock(r)}</div>
+      <div class="match"><small>Where to start</small><strong>${r.m.svc}</strong><p>${r.m.why}</p><div class="ctas"><span class="pill pill-fill pill-sm">${r.m.cta}</span></div></div>${alsoBlock(r)}
       ${ALSO_YBH}
       <div class="offer"><b>Optional offer (Tara to decide):</b> e.g. a first-visit offer for Body Check leads. Leave blank if there's no offer.</div>
       <p>Not sure what to book? Reply to this email or call us on <b>(03) 8578 6544</b> and we'll help you choose.</p>
@@ -397,7 +410,7 @@ function alertView(r){
       <p><span class="prio" style="background:${r.prio[1]}">${r.prio[0]}</span></p>
       <dl class="kv"><dt>Name</dt><dd>${esc(r.who.name)}</dd><dt>Mobile</dt><dd>${esc(r.who.phone)}</dd><dt>Email</dt><dd>${esc(r.who.email)}</dd>
       <dt>Body Score</dt><dd>${r.total}/100 (${r.band[1]})</dd><dt>Lowest area</dt><dd>${r.low.n} (${r.low.v}/20)</dd><dt>Pain type</dt><dd>${r.painTxt}</dd><dt>Conditions</dt><dd>${r.condTxt}</dd><dt>Concern for</dt><dd>${r.durTxt}</dd>
-      <dt>Prefers</dt><dd>${r.prefTxt}</dd><dt>Suggested</dt><dd>${r.m.svc}</dd><dt>Also</dt><dd>${r.also?r.also.svc:"None"}</dd></dl>
+      <dt>Prefers</dt><dd>${r.prefTxt}</dd><dt>Suggested</dt><dd>${r.m.svc}</dd><dt>Also</dt><dd>${r.also.length?r.also.map(x=>x.svc).join(", "):"None"}</dd></dl>
       ${bars(r.parts)}
       <p><b>Next step:</b> call ${esc(r.who.name.trim())} within 1 business day and offer a ${r.m.svc} appointment.</p>
       <p><span class="tag">Body Check</span><span class="tag">${r.m.svc}</span><span class="tag">${r.prio[0]}</span><span class="tag">Score ${r.total}</span></p>
