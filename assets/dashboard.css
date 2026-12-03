@@ -746,3 +746,6 @@ html.rvopen{overflow:hidden}
 .shover .pvstats span{background:rgba(255,255,255,.1);color:#cfd3da}.shover .pvstats b{color:#fff;font-size:15px}
 .shover .pvgood{margin:0;font-size:12px}
 .shover .pvnums{padding:0;color:#e4e6ea;font-size:12.5px}
+
+/* Leads & CRM: share beside a pipeline bar */
+.bval .mut{color:var(--ink3,#8a94a6);font-size:11.5px;margin-left:4px}

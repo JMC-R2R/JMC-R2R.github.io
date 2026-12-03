@@ -125,7 +125,7 @@ async function loadData(){
     md_paid_keywords: 'month,campaign,ad_group,keyword,match_type', md_paid_segments: 'month,dimension,label',
     md_geo_share: 'checked_at,engine,brand', md_negative_requests: 'id', md_seo_queries: 'month,query',
     md_gbp_search_keywords: 'month,keyword', md_gbp_review_list: 'review_id', md_work_log: 'id', md_paid_calls: 'started_at,call_id',
-    md_social_posts: 'post_date,platform,url', md_report_history: 'date', md_ai_overview_keywords: 'month,keyword', md_gen_ai_daily: 'date' };
+    md_social_posts: 'post_date,platform,url', md_crm_leads: 'added_at,contact_id', md_report_history: 'date', md_ai_overview_keywords: 'month,keyword', md_gen_ai_daily: 'date' };
   const ordered = (b, cols) => (cols || '').split(',').filter(Boolean).reduce((x, c) => x.order(c), b);
   const qAll = async (t, dateCol) => { let out = [], i = 0;
     for (;;) { const { data, error } = await ordered(q(t, dateCol), PK[t]).range(i, i + 999);
@@ -133,7 +133,7 @@ async function loadData(){
       if (data.length < 1000) return { data: out }; i += 1000; } };
 
   const [seo, gbp, rev, geo, paid, social, leads, ranks, scans, refresh,
-         pcm, pst, pkw, pseg, pconv, gshare, neg, sq, gkw, grl, wlog, notes, pcalls, sposts] = await Promise.all([
+         pcm, pst, pkw, pseg, pconv, gshare, neg, sq, gkw, grl, wlog, notes, pcalls, sposts, crm] = await Promise.all([
     q('md_seo_daily','date'), q('md_gbp_daily','date'), q('md_gbp_reviews'), q('md_geo_visibility'),
     q('md_paid_daily','date'), q('md_social_daily','date'), q('md_leads_daily','date'),
     qAll('md_rankings'), q('md_mapgrid_scans'), q('md_refresh_log'),
@@ -147,6 +147,8 @@ async function loadData(){
     qAll('md_paid_calls','started_at'),
     /* Organic posts, for the Social tab. */
     qAll('md_social_posts'),
+    /* CRM enquiries (GoHighLevel, read-only), one row per new lead, no names. */
+    qAll('md_crm_leads'),
   ]);
   /* Extended reporting: read only for clients it is switched on for. */
   if (RP()){
@@ -163,6 +165,9 @@ async function loadData(){
   RAW.notes = notes.data || [];
   RAW.calls = pcalls.data || [];
   RAW.sposts = sposts.data || [];
+  /* A lead belongs to the Melbourne day it arrived, not the UTC one: 9am on 1 November is
+     still 31 October in UTC. */
+  RAW.crm = (crm.data || []).map(r => ({ ...r, d: new Date(r.added_at).toLocaleDateString('en-CA', { timeZone: 'Australia/Melbourne' }) }));
   RAW.seo = seo.data || []; RAW.gbp = gbp.data || []; RAW.reviews = rev.data || [];
   RAW.geo = geo.data || []; RAW.paid = paid.data || []; RAW.social = social.data || [];
   RAW.leads = leads.data || []; RAW.rankings = ranks.data || [];
@@ -208,6 +213,7 @@ function applyMonth(){
   V.social = RAW.social.filter(r => inM(r,'date'));  V.socialPrev = RAW.social.filter(r => inP(r,'date'));
   V.sposts = (RAW.sposts || []).filter(r => inM(r,'post_date'));
   V.leads  = RAW.leads.filter(r => inM(r,'date'));
+  V.crm = (RAW.crm || []).filter(r => inM(r,'d'));  V.crmPrev = (RAW.crm || []).filter(r => inP(r,'d'));
   V.geo    = RAW.geo.filter(r => inM(r,'checked_at'));
   V.paidPrev = RAW.paid.filter(r => inP(r,'date'));
   V.pcm  = RAW.pcm.filter(r => inM(r,'month'));   V.pcmPrev = RAW.pcm.filter(r => inP(r,'month'));
@@ -2625,11 +2631,67 @@ function viewSocial(){
   return out;
 }
 
+/* Leads & CRM. With md_crm_leads (the CRM feed) it shows every new enquiry and the stage it
+   sits at today; without it, the md_leads_daily source counts as before. Stages are a
+   snapshot: a November lead booked on 3 December shows as booked. Mirrors
+   md_crm_source_label() in the database, which builds md_leads_daily. */
+const CRM_STAGES = ['New Lead', 'Booked In', '1st Follow Up', '2nd Follow Up', 'No Booking Made'];
+function crmSource(r){
+  const s = String(r.contact_source || ''), c = String(r.campaign || '');
+  if (s.toLowerCase() === 'googleads') return /^p-max/i.test(c) ? 'Google Ads (Performance Max)' : /^search/i.test(c) ? 'Google Ads (Search)' : 'Google Ads';
+  if (/new location/i.test(s)) return 'New location funnel';
+  if (/phys/i.test(s)) return 'Website physio funnel';
+  if (/^step funnel/i.test(s)) return 'Website funnel';
+  return s ? s : 'Other';
+}
+const crmService = r => /physio/i.test(r.pipeline || '') ? 'Physiotherapy' : /myo/i.test(r.pipeline || '') ? 'Myotherapy and remedial massage' : 'Other';
+const crmBooked = r => r.stage === 'Booked In';
+const crmFollow = r => /follow up|new lead/i.test(r.stage || '');
+const crmPaid = r => String(r.contact_source || '').toLowerCase() === 'googleads' || r.session_source === 'Paid Search';
 function viewLeads(){
-  let out = head('Leads & CRM', 'Enquiries', 'Where enquiries came from this month.');
-  if (!V.leads.length) return out + emptyState(CFG.emptyNotes?.leads_crm ? 'Not connected yet' : 'No leads recorded', CFG.emptyNotes?.leads_crm || 'Nothing has come through in this period.');
-  const bySrc = {}; V.leads.forEach(r => bySrc[r.source || 'Unknown'] = (bySrc[r.source||'Unknown']||0) + Number(r.count||0));
-  out += `<div class="kpis">${Object.entries(bySrc).map(([s,n]) => kpi(s, fmt(n))).join('')}</div>`;
+  let out = head('Leads & CRM', 'Every enquiry, and what happened to it', 'New enquiries that landed in your CRM this month, and where each one sits in the pipeline today.');
+  if (!V.crm.length){
+    if (!V.leads.length) return out + emptyState(CFG.emptyNotes?.leads_crm ? 'Not connected yet' : 'No leads recorded', CFG.emptyNotes?.leads_crm || 'Nothing has come through in this period.');
+    const bySrc = {}; V.leads.forEach(r => bySrc[r.source || 'Unknown'] = (bySrc[r.source||'Unknown']||0) + Number(r.count||0));
+    return out + `<div class="kpis">${Object.entries(bySrc).map(([s,n]) => kpi(s, fmt(n))).join('')}</div>`;
+  }
+  const L = V.crm, n = L.length, booked = L.filter(crmBooked).length, follow = L.filter(crmFollow).length,
+        lost = L.filter(r => r.stage === 'No Booking Made').length, pct = x => n ? Math.round(x / n * 100) : 0;
+  const prevLabel = state.months[state.months.indexOf(state.month) - 1];
+  const pl = prevLabel ? new Date(prevLabel + '-01T00:00:00').toLocaleDateString('en-AU', { month: 'short' }) : '';
+  const paidL = L.filter(crmPaid), paidBooked = paidL.filter(crmBooked).length;
+  const g = V.paid.filter(r => String(r.platform).toLowerCase() === 'google');
+  const gSpend = g.reduce((a, r) => a + Number(r.spend || 0), 0), gConv = g.reduce((a, r) => a + Number(r.leads || 0), 0);
+  out += `<div class="kpis">
+    ${kpi('New enquiries', fmt(n), V.crmPrev.length ? stepChip(n, V.crmPrev.length, pl) : 'In your CRM this month')}
+    ${kpi('Booked in', fmt(booked), `${pct(booked)}% of enquiries`)}
+    ${kpi('Still in follow-up', fmt(follow), follow ? 'Bookings not made yet' : 'None waiting')}
+    ${kpi('No booking made', fmt(lost), `${pct(lost)}% of enquiries`)}
+    ${gSpend && paidL.length ? kpi('Cost per enquiry', money2(gSpend / paidL.length), 'Google Ads spend ÷ paid search enquiries') : ''}
+    ${gSpend && paidBooked ? kpi('Cost per booked patient', money2(gSpend / paidBooked), `${fmt(paidBooked)} booked from Google Ads`) : ''}
+  </div>`;
+  if (follow) out += callout(follow >= booked ? 'warn' : 'good', `${fmt(follow)} ${follow === 1 ? 'enquiry is' : 'enquiries are'} still in follow-up`,
+    `${pct(booked)}% of this month's enquiries are booked in so far. Each one still in follow-up is a patient who asked and has not booked yet. A call back is the quickest win on this page.`);
+  const grp = (key) => { const m = {}; L.forEach(r => { const k = key(r); (m[k] = m[k] || []).push(r); });
+    return Object.entries(m).sort((a, b) => b[1].length - a[1].length); };
+  const rowsOf = (key, first) => `<table class="tbl"><thead><tr><th>${first}</th><th>Enquiries</th><th>Booked in</th><th>Booking rate</th><th>In follow-up</th><th>No booking</th></tr></thead><tbody>${
+    grp(key).map(([k, rs]) => { const b = rs.filter(crmBooked).length;
+      return `<tr><td>${esc(k)}</td><td class="tnum">${fmt(rs.length)}</td><td class="tnum">${fmt(b)}</td><td class="tnum">${Math.round(b / rs.length * 100)}%</td><td class="tnum">${fmt(rs.filter(crmFollow).length)}</td><td class="tnum">${fmt(rs.filter(r => r.stage === 'No Booking Made').length)}</td></tr>`; }).join('')}</tbody></table>`;
+  out += `<div class="card"><div class="cardhead"><div><h3>Where enquiries came from</h3><p class="sub">And how many of each booked in</p></div></div><div class="tscroll">${rowsOf(crmSource, 'Source')}</div></div>`;
+  const stages = CRM_STAGES.map(st => ({ label: st, v: L.filter(r => r.stage === st).length }))
+    .concat(L.filter(r => !CRM_STAGES.includes(r.stage)).length ? [{ label: 'Other', v: L.filter(r => !CRM_STAGES.includes(r.stage)).length }] : []);
+  out += `<div class="grid2"><div class="card"><div class="cardhead"><div><h3>Pipeline today</h3><p class="sub">Where this month's enquiries sit now</p></div></div>
+    ${barList(stages, { value: r => r.v, valueFmt: v => fmt(v), extra: r => ` <span class="mut">${pct(r.v)}%</span>` })}</div>
+    <div class="card"><div class="cardhead"><div><h3>By service</h3><p class="sub">The pipeline each enquiry went into</p></div></div><div class="tscroll">${rowsOf(crmService, 'Service')}</div></div></div>`;
+  if (g.length){
+    const gap = gConv - paidL.length;
+    out += `<div class="card"><div class="cardhead"><div><h3>Google Ads compared with your CRM</h3><p class="sub">Two counts of the same month</p></div></div>
+      <div class="kpis">${kpi('Conversions Google Ads recorded', fmt(gConv))}${kpi('Paid search enquiries in your CRM', fmt(paidL.length))}${kpi('Of those, booked in', fmt(paidBooked))}</div>
+      <p class="sub">${gap > 0 ? `Google Ads counted ${fmt(gap)} more than reached the CRM as new people. Google counts every conversion, including calls from an ad and a second form from the same person; the CRM counts each new person once.`
+        : gap < 0 ? `The CRM has ${fmt(-gap)} more paid search enquiries than Google Ads recorded, so some ad enquiries are not being reported back to Google as conversions.`
+        : 'The two counts match.'} The CRM count is the one that becomes patients.</p></div>`;
+  }
+  out += `<p class="sub">Stages are as at the last refresh, so an enquiry from this month that books later moves to Booked in. Names stay in your CRM and are not shown here.</p>`;
   return out;
 }
 
