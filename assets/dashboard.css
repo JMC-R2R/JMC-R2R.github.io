@@ -693,3 +693,56 @@ html.rvopen{overflow:hidden}
 .jobgrid label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink2)}
 .jobgrid input,.jobgrid select{font:inherit;padding:8px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:inherit}
 .card.jobs td .btn{padding:2px 8px;font-size:12px;margin-left:4px}
+
+/* Social: two phones (Jose 03/12/2026). Fixed light app colours inside a dark handset, as the apps look. */
+.phones{display:flex;gap:40px;justify-content:center;flex-wrap:wrap;padding:8px 0 4px}
+.phone{position:relative;width:min(440px,92vw);height:min(860px,86vh);min-height:620px;background:#0b0b0d;border-radius:54px;padding:14px;
+  box-shadow:0 0 0 2px #2a2a31,0 26px 60px rgba(0,0,0,.45)}
+.phone-scr{position:relative;height:100%;border-radius:42px;overflow:hidden;background:#fff;color:#111;display:flex;flex-direction:column;font-family:var(--sans)}
+.phone-top{display:flex;justify-content:space-between;align-items:baseline;padding:22px 22px 12px;border-bottom:1px solid #e6e6e6;background:#fff}
+.phone-top b{font-size:22px;font-weight:800;letter-spacing:-.01em}.phone-top small{font-size:12px;color:#666}
+.phone-top.fb b{color:#1877f2}
+.pv-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;background:#fff}
+.ig-head{display:flex;gap:14px;align-items:center;padding:16px 18px}
+.ig-head i,.fb-post header i{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:800 20px var(--sans);font-style:normal;color:#fff;background:var(--accent)}
+.ig-head b,.fb-post header b{display:block;font-size:15px}.ig-head small,.fb-post header small{font-size:12.5px;color:#666}
+.ig-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.ig-tile{position:relative;aspect-ratio:4/5;border:0;padding:0;cursor:pointer;background:#ddd center/cover no-repeat;overflow:hidden}
+.ig-tile p{margin:0;padding:8px;font-size:11px;line-height:1.3;color:#333;text-align:left}
+.ig-tile span{position:absolute;left:6px;bottom:6px;font:700 12px var(--sans);color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.ig-tile em{position:absolute;right:6px;top:5px;font-style:normal;color:#ffd23f;font-size:16px;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.pvsheet{position:absolute;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:3}
+.pvsheet.on{display:flex}
+.pvsheet-in{background:#fff;width:100%;max-height:88%;overflow-y:auto;border-radius:22px 22px 0 0;padding:18px 18px 20px;display:flex;flex-direction:column;gap:8px}
+.pvsheet-img{aspect-ratio:4/5;max-height:300px;border-radius:12px;background:#eee center/cover no-repeat;margin:0 auto;width:100%}
+.pvsheet-img p{padding:14px;margin:0;font-size:13px;color:#333}
+.pvsheet-in small{color:#666;font-size:12.5px}.pvsheet-in a{color:#0064d1;font-weight:700;font-size:14px}
+.pvclose{align-self:stretch;margin-top:4px;padding:11px;border-radius:10px;border:1px solid #ddd;background:#f4f4f4;font:700 14px var(--sans);color:#111;cursor:pointer}
+.fb-post{border-bottom:8px solid #f0f2f5;padding:14px 0 12px}
+.fb-post header{display:flex;gap:10px;align-items:center;padding:0 16px 8px}.fb-post header i{width:44px;height:44px;font-size:17px}
+.pvcap{margin:0;padding:0 16px 10px;font-size:14.5px;line-height:1.45;color:#111;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.pvsheet-in .pvcap{padding:0;-webkit-line-clamp:8}
+.fb-img{position:relative;display:block;aspect-ratio:4/5;background:#e9ebee center/cover no-repeat;text-decoration:none}
+.fb-img p{margin:0;padding:18px;font-size:14px;color:#333}
+.fb-img span{position:absolute;left:12px;bottom:12px;font:700 14px var(--sans);color:#fff;background:rgba(0,0,0,.55);padding:4px 10px;border-radius:99px}
+.pvstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px;padding:10px 16px 0}
+.pvsheet-in .pvstats{padding:4px 0 0}
+.pvstats span{background:#f2f4f7;border-radius:10px;padding:8px 10px;font-size:11px;color:#555;line-height:1.25}
+.pvstats b{display:block;font-size:17px;color:#111;font-weight:800}
+.pvgood{margin:8px 16px 0;padding:8px 11px;border-radius:10px;background:#fff6d6;color:#6b4e00;font-size:13px;font-weight:700}
+.pvsheet-in .pvgood{margin:4px 0 0}
+.pvnums{margin:0;padding:9px 16px 0;font-size:13px;color:#555}.pvsheet-in .pvnums{padding:2px 0 0}
+.pvok{color:var(--good);font-weight:700}
+.stile .pvstats{padding:8px 0 0}.stile .pvgood{margin:6px 0 0}
+
+/* Every creative: clean tiles, full numbers on hover or keyboard focus (Jose 03/12/2026). */
+.stile .simg{position:relative}
+.sstar{position:absolute;right:8px;top:8px;font-style:normal;color:#ffd23f;font-size:18px;text-shadow:0 1px 3px rgba(0,0,0,.7);z-index:1}
+.shover{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:12px;
+  background:rgba(10,10,14,.9);color:#fff;opacity:0;transition:opacity .15s;overflow-y:auto;pointer-events:none}
+.stile:hover .shover,.stile:focus-visible .shover{opacity:1}
+.shover>b{font-size:12.5px;font-weight:800}
+.shover .pvstats{padding:0;grid-template-columns:repeat(2,1fr)}
+.shover .pvstats span{background:rgba(255,255,255,.1);color:#cfd3da}.shover .pvstats b{color:#fff;font-size:15px}
+.shover .pvgood{margin:0;font-size:12px}
+.shover .pvnums{padding:0;color:#e4e6ea;font-size:12.5px}

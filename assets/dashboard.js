@@ -656,7 +656,7 @@ function workDone(module){
    ones as chips) and a line that is this client's /<slug>/notes/ image path renders as a
    screenshot that opens full size. */
 function teamNotes(){
-  const notes = (RAW.notes || []).filter(n => n.ann_date && monthOf(n.ann_date) === state.month)
+  const notes = (RAW.notes || []).filter(n => n.ann_date && monthOf(n.ann_date) === state.month && n.platform !== 'social')
     .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   if (!notes.length) return '';
   const isTile = n => !/\n/.test(n.note || '') && String(n.note || '').length <= 40;
@@ -1510,7 +1510,7 @@ document.addEventListener('click', async ev => {
 function viewSeo(){
   let out = head('SEO', 'Search performance',
     'Clicks, impressions and average position from Google Search Console, with the keywords we track.');
-  out += workDone('seo') + teamNotes() + linksSection();
+  out += teamNotes() + workDone('seo') + linksSection();
   if (!V.seo.length && !V.rankings.length)
     return out + emptyState('Nothing to report for this month',
       `${CFG.name}'s website is not live yet, so there is no search data. Tracking starts the day it publishes.`);
@@ -2312,15 +2312,85 @@ const socIsVid = r => r.post_type === 'Reel';
 const socAvg = (a, k) => { const v = a.filter(r => r[k] != null); return v.length ? sum(v, k) / v.length : null; };
 const socTopics = () => (CFG.socialTopics || []).map(t => ({ label:t.label, re:new RegExp(t.pattern, 'i') }));
 const socTopicOf = (r, T) => { const t = T.find(x => x.re.test(r.caption || '')); return t ? t.label : 'Other'; };
-function socPerfHtml(P, T, running){
+/* Video quality (Jose 03/12/2026): reach and engagement say a video was SEEN, these say it was WATCHED.
+   Only what Meta reports per reel: average watch time (both), hold rate = 1 - 3-second skip rate (Instagram),
+   replays and total watch time (Facebook). Never a completion %: Meta gives no reel length. */
+const secs = ms => ms == null ? '—' : `${(Number(ms) / 1000).toFixed(1)}s`;
+const watchHrs = ms => ms == null ? '—' : Number(ms) >= 3.6e6 ? `${fmt(Number(ms) / 3.6e6, 1)} hrs` : `${fmt(Math.round(Number(ms) / 60000))} min`;
+const holdOf = r => r.skip_rate != null ? 1 - Number(r.skip_rate) : null;
+const replayOf = r => r.views != null && r.unique_plays ? Number(r.views) / Number(r.unique_plays) - 1 : null;
+function vidBench(P){ const b = {};
+  [...new Set(P.map(r => r.platform))].forEach(p => { const v = P.filter(r => r.platform === p && socIsVid(r));
+    const aw = v.filter(r => r.avg_watch_ms != null), ho = v.filter(r => holdOf(r) != null);
+    b[p] = { watch:aw.length >= 2 ? sum(aw, 'avg_watch_ms') / aw.length : null, hold:ho.length >= 2 ? ho.reduce((t, r) => t + holdOf(r), 0) / ho.length : null, n:v.length }; });
+  return b; }
+/* One plain-English verdict per video against that platform's average video this month. */
+function vidVerdict(r, B){ const b = B[r.platform] || {}, out = [];
+  if (r.avg_watch_ms != null && b.watch){ const x = r.avg_watch_ms / b.watch;
+    if (x >= 1.2) out.push({ good:1, t:`Watched ${secs(r.avg_watch_ms)} on average, ${fmt(x, 1)}× your typical ${r.platform} video` }); }
+  const h = holdOf(r); if (h != null && b.hold && h >= b.hold * 1.15) out.push({ good:1, t:`${fmt(h * 100)}% kept watching past 3 seconds (average ${fmt(b.hold * 100)}%)` });
+  const rp = replayOf(r); if (rp != null && rp >= 0.3) out.push({ good:1, t:`Replayed: ${fmt(rp * 100)}% more plays than viewers` });
+  return out; }
+function vidStatsHtml(r, B){ if (!socIsVid(r)) return '';
+  const h = holdOf(r), rp = replayOf(r), cells = [];
+  if (r.views != null) cells.push(['Plays', fmt(r.views)]);
+  if (r.avg_watch_ms != null) cells.push(['Avg watch', secs(r.avg_watch_ms)]);
+  if (h != null) cells.push(['Hold past 3s', fmt(h * 100) + '%']);
+  if (r.watch_time_ms != null) cells.push(['Total watched', watchHrs(r.watch_time_ms)]);
+  if (rp != null) cells.push(['Replays', '+' + fmt(rp * 100) + '%']);
+  if (!cells.length) return '';
+  const v = vidVerdict(r, B);
+  return `<div class="pvstats">${cells.map(([k, x]) => `<span><b>${x}</b>${k}</span>`).join('')}</div>${v.length ? `<div class="pvgood">★ ${esc(v[0].t)}</div>` : ''}`; }
+
+/* The two phones (Jose 03/12/2026): Instagram as its profile grid on the left, Facebook as its feed on the
+   right, each scrolling inside its own handset, big enough to scroll through with the client on a shared screen. */
+function postNums(r){ const a = [];
+  if (r.reach != null) a.push(`${fmt(r.reach)} reached`);
+  if (r.likes != null) a.push(`♥ ${fmt(r.likes)}`); if (r.comments != null) a.push(`💬 ${fmt(r.comments)}`);
+  if (r.shares != null) a.push(`↗ ${fmt(r.shares)}`); if (r.saves) a.push(`🔖 ${fmt(r.saves)}`); if (r.clicks) a.push(`${fmt(r.clicks)} clicks`);
+  return a.join(' · '); }
+function socPhonesHtml(P){
+  const B = vidBench(P), by = p => P.filter(r => r.platform === p).sort((a, b) => String(b.post_date).localeCompare(String(a.post_date)));
+  const ig = by('Instagram'), fb = by('Facebook'); if (!ig.length && !fb.length) return '';
+  const name = esc(CFG.shortName || CFG.name || ''), init = esc((CFG.shortName || CFG.name || '?').trim().charAt(0));
+  const img = r => r.thumbnail ? ` style="background-image:url('${esc(r.thumbnail)}')"` : '';
+  const nums = r => { const a = [];
+    if (r.reach != null) a.push(`${fmt(r.reach)} reached`);
+    if (r.likes != null) a.push(`♥ ${fmt(r.likes)}`); if (r.comments != null) a.push(`💬 ${fmt(r.comments)}`);
+    if (r.shares != null) a.push(`↗ ${fmt(r.shares)}`); if (r.saves) a.push(`🔖 ${fmt(r.saves)}`); if (r.clicks) a.push(`${fmt(r.clicks)} clicks`);
+    return a.join(' · '); };
+  const sheet = r => `<div class="pvsheet"><div class="pvsheet-in">
+      <div class="pvsheet-img${socIsVid(r) ? ' vid' : ''}"${img(r)}>${r.thumbnail ? '' : `<p>${esc((r.text || '').slice(0, 140))}</p>`}</div>
+      <small>${r.post_date ? rpAu(r.post_date) : ''}${socIsVid(r) ? ' · Reel' : ''}</small>
+      <p class="pvcap">${esc(r.caption || r.text || '')}</p>
+      ${vidStatsHtml(r, B)}<p class="pvnums">${nums(r)}</p>
+      ${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">Open on Instagram ↗</a>` : ''}
+      <button type="button" class="pvclose" onclick="this.closest('.pvsheet').classList.remove('on')">Close</button></div></div>`;
+  const igPhone = ig.length ? `<div class="phone"><div class="phone-scr"><div class="phone-top"><b>Instagram</b><small>${fmt(ig.length)} posts this month</small></div>
+      <div class="pv-scroll"><div class="ig-head"><i>${init}</i><div><b>${name}</b><small>Tap a post for its numbers</small></div></div>
+      <div class="ig-grid">${ig.map((r, i) => `<button type="button" class="ig-tile${socIsVid(r) ? ' vid' : ''}"${img(r)} onclick="this.closest('.phone').querySelectorAll('.pvsheet')[${i}].classList.add('on')">
+        ${r.thumbnail ? '' : `<p>${esc((r.text || 'Post').slice(0, 60))}</p>`}<span>${socIsVid(r) && r.views != null ? '▶ ' + fmt(r.views) : fmt(r.reach) + ' reached'}</span>${vidVerdict(r, B).length ? '<em>★</em>' : ''}</button>`).join('')}</div></div>
+      ${ig.map(sheet).join('')}</div></div>` : '';
+  const fbPhone = fb.length ? `<div class="phone"><div class="phone-scr"><div class="phone-top fb"><b>Facebook</b><small>${fmt(fb.length)} posts this month</small></div>
+      <div class="pv-scroll">${fb.map(r => `<article class="fb-post">
+        <header><i>${init}</i><div><b>${name}</b><small>${r.post_date ? rpAu(r.post_date) : ''}${socIsVid(r) ? ' · Reel' : ''}</small></div></header>
+        <p class="pvcap">${esc(r.caption || r.text || '')}</p>
+        <a class="fb-img${socIsVid(r) ? ' vid' : ''}"${img(r)} href="${esc(r.url || '#')}" target="_blank" rel="noopener">${r.thumbnail ? '' : `<p>${esc((r.text || 'Post').slice(0, 120))}</p>`}${socIsVid(r) && r.views != null ? `<span>▶ ${fmt(r.views)}</span>` : ''}</a>
+        ${vidStatsHtml(r, B)}<p class="pvnums">${nums(r)}</p></article>`).join('')}</div></div></div>` : '';
+  return `<div class="card"><div class="cardhead"><div><h3>The feed</h3><p class="sub">Every post in ${monthName(state.month)} as it appears on the phone. Scroll each one. Videos show how long people watched, and ★ marks a video that beat the account's average</p></div></div>
+    <div class="phones">${igPhone}${fbPhone}</div></div>`;
+}
+
+function socPerfHtml(P, T, running, part = 'all'){
   let out = '';
+  const feedOnly = part === 'feed', noFeed = part === 'rest';
   const vids = P.filter(r => socIsVid(r) && r.views != null);
   /* Plays by month: the last six months up to the one selected, from every post on record. */
   const mths = [...new Set((RAW.sposts || []).map(r => monthOf(r.post_date)))].filter(m => m <= state.month).sort().slice(-6);
   const byM = mths.map(m => { const v = (RAW.sposts || []).filter(r => monthOf(r.post_date) === m && socIsVid(r) && r.views != null);
     const pl = [...new Set(v.map(r => r.platform))].sort().map(p => `${p} ${fmt(sum(v.filter(r => r.platform === p), 'views'))}`).join(' · ');
     return { label:rpMon(m) + (m === state.month && running ? ' (so far)' : ''), plays:sum(v, 'views'), n:v.length, pl }; }).filter(r => r.n);
-  if (byM.length > 1) out += `<div class="card"><div class="cardhead"><div><h3>Video plays by month</h3><p class="sub">Total plays of the videos posted each month, with how many videos and the average per video. Plays keep counting after a month ends, so recent videos have had less time to build up</p></div></div>
+  if (byM.length > 1 && !feedOnly) out += `<div class="card"><div class="cardhead"><div><h3>Video plays by month</h3><p class="sub">Total plays of the videos posted each month, with how many videos and the average per video. Plays keep counting after a month ends, so recent videos have had less time to build up</p></div></div>
     ${barList(byM, { value:r => r.plays, valueFmt:v => fmt(v), extra:r => ` <small>${fmt(r.n)} video${r.n === 1 ? '' : 's'} · ${fmt(r.plays / r.n)} avg</small>` })}
     <p class="sub">${byM.map(r => `${esc(r.label)}: ${esc(r.pl)}`).join('. ')}.</p></div>`;
   /* The five posts that did best this month: plays for videos, reach where there are none. */
@@ -2331,26 +2401,44 @@ function socPerfHtml(P, T, running){
   tcols.push({ k:'text', label:'Post', fmt:(v, r) => r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(v || 'View post')}</a>` : esc(v) },
     { k:'views', label:'Plays', num:1, fmt:(v, r) => socIsVid(r) ? fmt(v) : '—' }, { k:'reach', label:'Reach', num:1, fmt:v => fmt(v) }, { k:'eng', label:'Engagement', num:1, fmt:v => fmt(v) });
   /* The feed: every post as it looked, newest first, with its numbers on the tile. Only when posts carry images. */
-  if (P.some(r => r.thumbnail)){
-    const plats = [...new Set(P.map(r => r.platform))].sort();
+  if (feedOnly) out += socPhonesHtml(P);
+  if (!noFeed && P.length){
+    const plats = [...new Set(P.map(r => r.platform))].sort(), GB = vidBench(P);
     const tiles = P.slice().sort((a, b) => String(b.post_date).localeCompare(String(a.post_date))).map(r => {
       const vid = socIsVid(r), big = vid && r.views != null ? `▶ ${fmt(r.views)}` : r.reach != null ? `${fmt(r.reach)} reached` : '';
       const img = r.thumbnail ? ` style="background-image:url('${esc(r.thumbnail)}')"` : '';
       const tag = `<a class="stile" data-p="${esc(r.platform)}" href="${esc(r.url || '#')}" target="_blank" rel="noopener">
         <div class="simg${vid ? ' vid' : ''}"${img}>${r.thumbnail ? '' : '<div class="noimg">No image from the platform</div>'}
           <div class="sbadge"><span class="${r.platform === 'Facebook' ? 'fb' : r.platform === 'Instagram' ? 'ig' : ''}">${esc(r.platform)}</span>${vid ? '<span>Video</span>' : ''}</div>
-          ${big ? `<span class="splay">${big}</span>` : ''}</div>
+          ${big ? `<span class="splay">${big}</span>` : ''}${vidVerdict(r, GB).length ? '<em class="sstar">★</em>' : ''}
+          <div class="shover"><b>${esc(r.platform)}${vid ? ' reel' : ' post'} · ${r.post_date ? rpAu(r.post_date) : ''}</b>${vidStatsHtml(r, GB)}<p class="pvnums">${postNums(r)}</p></div></div>
         <div class="smeta"><b>${esc((r.text || 'No caption').slice(0, 90))}</b>
           <small>${r.post_date ? rpAu(r.post_date) : ''}${r.topic && r.topic !== 'Other' ? ' · ' + esc(r.topic) : ''}</small>
-          <small>${vid && r.reach != null ? fmt(r.reach) + ' reached · ' : ''}${r.eng != null ? fmt(r.eng) + ' engagement' : ''}${r.clicks ? ' · ' + fmt(r.clicks) + ' clicks' : ''}</small></div></a>`;
+</div></a>`;
       return tag; }).join('');
     const btns = plats.length > 1 ? `<div class="sfeed-tabs" role="group" aria-label="Show platform">${['All', ...plats].map((p, i) =>
       `<button type="button" class="${i ? '' : 'on'}" aria-pressed="${!i}" onclick="const f=this.closest('.card').querySelector('.sfeed');f.dataset.show='${p}';this.parentNode.querySelectorAll('button').forEach(x=>{x.classList.toggle('on',x===this);x.setAttribute('aria-pressed',x===this)})">${p}</button>`).join('')}</div>` : '';
-    out += `<div class="card"><div class="cardhead"><div><h3>The feed</h3><p class="sub">Every post in ${monthName(state.month)}, newest first. Videos show their plays and other posts their reach. Tap a post to open it</p></div>${btns}</div>
+    out += `<div class="card"><div class="cardhead"><div><h3>Every creative</h3><p class="sub">Every post in ${monthName(state.month)}, newest first. Hover over a post for its full numbers, ★ marks a video that beat the account's average. Click to open it</p></div>${btns}</div>
       <div class="sfeed" data-show="All">${tiles}</div></div>`;
   }
+  if (feedOnly) return out;
   if (top.length > 1) out += `<div class="card"><div class="cardhead"><div><h3>Top ${top.length} posts in ${monthName(state.month)}</h3><p class="sub">Ranked by plays for videos and by reach for other posts</p></div></div>
     ${dataTable('soctop', tcols, top, { sort:{ k:'rank', dir:1 }, filter:false })}</div>`;
+  /* Video scorecard: every video ranked by how long people watched it. */
+  const SV = P.filter(r => socIsVid(r) && (r.avg_watch_ms != null || r.skip_rate != null));
+  if (SV.length && !feedOnly){ const B = vidBench(P), has = k => SV.some(r => r[k] != null);
+    const rows = SV.map(r => ({ ...r, hold:holdOf(r), replay:replayOf(r), verdict:vidVerdict(r, B).map(v => v.t).join('. '),
+      text:(r.text || '').slice(0, 60) + ((r.text || '').length > 60 ? '…' : '') }));
+    const c = [{ k:'post_date', label:'Date', fmt:v => v ? rpAu(v) : '—' }, { k:'platform', label:'Platform' },
+      { k:'text', label:'Video', fmt:(v, r) => r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(v || 'View')}</a>` : esc(v) },
+      { k:'views', label:'Plays', num:1, fmt:v => fmt(v) }, { k:'avg_watch_ms', label:'Avg watch', num:1, fmt:v => secs(v) }];
+    if (has('skip_rate')) c.push({ k:'hold', label:'Held past 3s', num:1, fmt:v => v == null ? '—' : fmt(v * 100) + '%' });
+    if (has('unique_plays')) c.push({ k:'replay', label:'Replays', num:1, fmt:v => v == null ? '—' : '+' + fmt(v * 100) + '%' });
+    if (has('watch_time_ms')) c.push({ k:'watch_time_ms', label:'Total watched', num:1, fmt:v => watchHrs(v) });
+    c.push({ k:'verdict', label:'Why it worked', fmt:v => v ? `<span class="pvok">★ ${esc(v)}</span>` : '' });
+    const bl = Object.entries(B).filter(([, b]) => b.watch).map(([p, b]) => `${p} average ${secs(b.watch)}${b.hold ? `, ${fmt(b.hold * 100)}% held past 3 seconds` : ''}`).join('. ');
+    out += `<div class="card"><div class="cardhead"><div><h3>Video scorecard</h3><p class="sub">How long people actually watched each video in ${monthName(state.month)}. ${esc(bl)}. Meta does not report a completion rate or ThruPlays for organic reels, so watch time and hold rate are the measures of a good video</p></div></div>
+      ${dataTable('socvid', c, rows, { sort:{ k:'avg_watch_ms', dir:-1 }, filter:false })}</div>`; }
   /* Videos against other posts, per platform: which format earns its place. */
   const fm = [];
   [...new Set(P.map(r => r.platform))].sort().forEach(p => ['Reel', 'Post'].forEach(t => { const a = P.filter(r => r.platform === p && (t === 'Reel' ? socIsVid(r) : !socIsVid(r)));
@@ -2401,7 +2489,50 @@ function viewSocial(){
   const parts = [];
   if (reach != null) parts.push(`total daily reach was ${fmt(reach)}${pm && reachP ? ` (${reach >= reachP ? 'up' : 'down'} from ${fmt(reachP)} in ${pm})` : ''}`);
   if (eng != null) parts.push(`the accounts earned ${fmt(eng)} engagement${eng === 1 ? '' : 's'}`);
-  out += `<p class="lede">In ${monthName(state.month)} ${parts.join(' and ') || 'no reach or engagement was reported'}.${V.sposts.length ? ` ${fmt(V.sposts.length)} post${V.sposts.length === 1 ? ' is' : 's are'} listed below.` : ''}${followers ? ` Together they have ${fmt(followers)} followers.` : ''}</p>`;
+  const ledeHtml = `<p class="lede">In ${monthName(state.month)} ${parts.join(' and ') || 'no reach or engagement was reported'}.${V.sposts.length ? ` ${fmt(V.sposts.length)} post${V.sposts.length === 1 ? ' is' : 's are'} listed below.` : ''}${followers ? ` Together they have ${fmt(followers)} followers.` : ''}</p>`;
+
+  /* 1. At a glance (Jose 03/12/2026): the team's written summary for the month (rpt_social_annotations,
+     platform 'social'), else the sentence above, then only the figures that went UP, so the client
+     reaches what moved first. Each is compared with last month, or, when it did not beat last month,
+     with the first month on record. Small bases are skipped: 1 to 3 is not growth worth a tile. */
+  const sNote = (RAW.notes || []).filter(n => n.platform === 'social' && n.ann_date && monthOf(n.ann_date) === state.month)
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+  const noteHtml = n => String(n.note || '').split(/\n\s*\n/).map(bl => { let o = '', li = [];
+    const fl = () => { if (li.length) { o += `<ul class="nlist">${li.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`; li = []; } };
+    bl.split('\n').map(x => x.trim()).filter(Boolean).forEach(t => { if (/^- /.test(t)) { li.push(t.slice(2)); return; } fl();
+      o += /:$/.test(t) ? `<span class="nsub">${esc(t.slice(0, -1))}</span>` : `<p class="ntext">${esc(t)}</p>`; }); fl(); return o; }).join('');
+  const mOf = m => ({ d:RAW.social.filter(r => monthOf(r.date) === m), p:(RAW.sposts || []).filter(r => monthOf(r.post_date) === m) });
+  const avgOf = (a, k) => { const v = a.filter(r => r[k] != null); return v.length >= 3 ? sum(v, k) / v.length : null; };
+  const totOf = (a, k) => { const v = a.filter(r => r[k] != null); return v.length ? sum(v, k) : null; };
+  const MET = [];
+  plats.forEach(p => {
+    MET.push({ label:`${p} reach per post`, f:m => avgOf(mOf(m).p.filter(r => r.platform === p), 'reach'), min:20 });
+    MET.push({ label:`${p} reach`, f:m => totOf(mOf(m).d.filter(r => r.platform === p), 'reach'), min:100 });
+  });
+  MET.push({ label:'Plays per video', f:m => { const v = mOf(m).p.filter(r => socIsVid(r) && r.views != null); return v.length >= 2 ? sum(v, 'views') / v.length : null; }, min:50 });
+  MET.push({ label:'Video plays', f:m => totOf(mOf(m).p.filter(r => socIsVid(r)), 'views'), min:200 });
+  plats.forEach(p => MET.push({ label:`${p} average watch time`, sec:1, f:m => { const v = mOf(m).p.filter(r => r.platform === p && socIsVid(r) && r.avg_watch_ms != null); return v.length >= 2 ? sum(v, 'avg_watch_ms') / v.length : null; }, min:1000 }));
+  MET.push({ label:'Page visits', f:m => totOf(mOf(m).d, 'page_visits'), min:30 });
+  MET.push({ label:'New follows', f:m => totOf(mOf(m).d, 'new_follows'), min:5 });
+  MET.push({ label:'Engagement', f:m => totOf(mOf(m).d, 'engagement'), min:30 });
+  const hist = [...new Set([...RAW.social.map(r => monthOf(r.date)), ...(RAW.sposts || []).map(r => monthOf(r.post_date))])]
+    .filter(m => m < state.month).sort().slice(-6);
+  const movers = running ? [] : MET.map(x => { const c = x.f(state.month); if (c == null || c <= 0) return null;
+    const pv = V.prevMonth ? x.f(V.prevMonth) : null;
+    if (pv != null && pv >= x.min && c >= pv * 1.05) return { ...x, c, base:pv, since:`vs ${monthName(V.prevMonth)}`, g:c / pv };
+    const fm = hist.find(m => m !== V.prevMonth && x.f(m) != null), fv = fm ? x.f(fm) : null;
+    if (fv != null && fv >= x.min && c >= fv * 1.1) return { ...x, c, base:fv, since:`since ${monthName(fm)}`, g:c / fv };
+    return null; }).filter(Boolean).sort((a, b) => b.g - a.g).slice(0, 4);
+  const fmtM = (x, v) => x.sec ? secs(v) : /per /.test(x.label) ? fmt(Math.round(v)) : fmt(v);
+  out += `<div class="card notes glance"><div class="cardhead"><div><h3>${monthName(state.month)} at a glance</h3>
+      <p class="sub">${sNote ? 'From the team' : 'Written from this month\'s figures'}</p></div></div>
+    ${sNote ? `<div class="ncard">${sNote.label ? `<h4>${esc(sNote.label)}</h4>` : ''}${noteHtml(sNote)}</div>` : ledeHtml}
+    ${movers.length ? `<span class="nsub" style="display:block;margin:14px 0 8px">What moved up</span>
+      <div class="kpis">${movers.map(x => kpi(esc(x.label), fmtM(x, x.c), `${chipFor(x.c, x.base)} ${esc(x.since)} (${fmtM(x, x.base)})`)).join('')}</div>`
+      : running ? '' : `<p class="sub">Nothing rose on last month or on earlier months. The full numbers are below.</p>`}</div>`;
+
+  /* 2. The organic social numbers. */
+  out += `<div class="card"><div class="cardhead"><div><h3>Organic social numbers</h3><p class="sub">${monthName(state.month)}, every platform we track</p></div></div>`;
   out += `<div class="kpis">
     ${reach != null ? kpi('Reach', fmt(reach), vs(reach, reachP)) : ''}
     ${views != null ? kpi('Views', fmt(views), vs(views, viewsP)) : ''}
@@ -2411,17 +2542,7 @@ function viewSocial(){
     ${follows != null ? kpi(`New ${esc(followPlats)} follows`, fmt(follows), vs(follows, total(V.socialPrev,'new_follows'))) : ''}
     ${visits != null ? kpi(`${esc(visitPlats)} page visits`, fmt(visits), vs(visits, total(V.socialPrev,'page_visits'))) : ''}
     ${rows.filter(r => r.followers != null).map(r => kpi(`${esc(r.platform)} followers`, fmt(r.followers), r.followersPrev != null && pm ? `${stepChip(r.followers, r.followersPrev, pm)}` : 'current')).join('')}</div>`;
-  const notes = [];
-  if (lead && reach && rows.filter(r => r.reach != null).length > 1) notes.push(callout('good', `${esc(lead.platform)} had the most reach`, `${fmt(lead.reach)} of the ${fmt(reach)} total daily reach in ${monthName(state.month)} came from ${esc(lead.platform)}.`));
-  const vAvg = socAvg(P.filter(socIsVid), 'reach'), pAvg = socAvg(P.filter(r => !socIsVid(r)), 'reach');
-  if (vAvg && pAvg && P.filter(socIsVid).length > 1 && P.filter(r => !socIsVid(r)).length > 1){
-    const x = vAvg / pAvg;
-    if (x >= 1.5) notes.push(callout('good', `Videos reached ${fmt(x, 1)} times more people than other posts`, `On average each video reached ${fmt(vAvg)} people in ${monthName(state.month)}, against ${fmt(pAvg)} for photo and carousel posts.`));
-    else if (x <= 0.67) notes.push(callout('warn', 'Photo and carousel posts out-reached videos', `On average each video reached ${fmt(vAvg)} people in ${monthName(state.month)}, against ${fmt(pAvg)} for other posts.`));
-  }
-  const best = vidRows.slice().sort((a, b) => b.views - a.views)[0];
-  if (best && nVid > 1) notes.push(callout('good', `Most-played video: ${fmt(best.views)} plays`, `${esc(best.platform)}, ${rpAu(best.post_date)}${best.topic && best.topic !== 'Other' ? ` (${esc(best.topic)})` : ''}: “${esc((best.text || '').slice(0, 90))}${(best.text || '').length > 90 ? '…' : ''}”`));
-  out += notes.join('');
+  out += `</div>`;
   const days = [...new Set(V.social.map(r => r.date))].sort();
   const daily = k => days.map(d => total(V.social.filter(r => r.date === d), k));
   if (days.length > 1 && reach != null) out += `<div class="card"><div class="cardhead"><div><h3>Daily reach and engagement</h3><p class="sub">${monthName(state.month)}, all platforms that report them. Reach is counted per day, so one person can count on more than one day</p></div>
@@ -2431,7 +2552,64 @@ function viewSocial(){
     ${dataTable('socplat', [{ k:'platform', label:'Platform' }, { k:'followers', label:'Followers', num:1, fmt:v => fmt(v) },
       { k:'reach', label:'Reach', num:1, fmt:v => fmt(v) }, { k:'views', label:'Views', num:1, fmt:v => fmt(v) },
       { k:'engagement', label:'Engagement', num:1, fmt:v => fmt(v) }, { k:'posts', label:'Posts', num:1, fmt:v => fmt(v) }], rows, { sort:{ k:'reach', dir:-1 }, filter:false })}</div>`;
-  out += socPerfHtml(P, T, running);
+
+  /* 3. The feed. */
+  out += socPerfHtml(P, T, running, 'feed');
+
+  /* 4. Winning creative: the post that reached the most people on each platform, against that
+     platform's average post. Per platform because Facebook reach dwarfs Instagram's. */
+  const wins = [...new Set(P.map(r => r.platform))].sort().map(p => { const a = P.filter(r => r.platform === p && r.reach != null);
+    if (a.length < 2) return null; const avg = sum(a, 'reach') / a.length, w = a.slice().sort((x, y) => y.reach - x.reach)[0];
+    return w && w.reach > 0 ? { ...w, avg, x:avg ? w.reach / avg : null, why:'Most reached' } : null; }).filter(Boolean);
+  const WB = vidBench(P);
+  [...new Set(P.map(r => r.platform))].sort().forEach(p => { const v = P.filter(r => r.platform === p && socIsVid(r) && r.avg_watch_ms != null);
+    if (v.length < 2) return; const w = v.slice().sort((a, b) => b.avg_watch_ms - a.avg_watch_ms)[0];
+    const a = P.filter(r => r.platform === p && r.reach != null), avg = a.length ? sum(a, 'reach') / a.length : null;
+    if (!wins.some(x => x.url === w.url)) wins.push({ ...w, avg, x:avg && w.reach != null ? w.reach / avg : null, why:'Best watched' });
+    else wins.find(x => x.url === w.url).why = 'Most reached and best watched'; });
+  wins.sort((a, b) => a.platform.localeCompare(b.platform));
+  if (wins.length) out += `<div class="card"><div class="cardhead"><div><h3>Winning creative</h3>
+      <p class="sub">On each platform in ${monthName(state.month)}: the post that reached the most people, and the video people watched longest</p></div></div>
+    <div class="sfeed" data-show="All">${wins.map(r => { const vid = socIsVid(r), img = r.thumbnail ? ` style="background-image:url('${esc(r.thumbnail)}')"` : '';
+      return `<a class="stile" href="${esc(r.url || '#')}" target="_blank" rel="noopener">
+        <div class="simg${vid ? ' vid' : ''}"${img}>${r.thumbnail ? '' : '<div class="noimg">No image from the platform</div>'}
+          <div class="sbadge"><span class="${r.platform === 'Facebook' ? 'fb' : r.platform === 'Instagram' ? 'ig' : ''}">${esc(r.why)} · ${esc(r.platform)}</span>${vid ? '<span>Video</span>' : ''}</div>
+          <span class="splay">${r.why === 'Best watched' ? secs(r.avg_watch_ms) + ' avg watch' : fmt(r.reach) + ' reached'}</span></div>
+        <div class="smeta"><b>${esc((r.text || 'No caption').slice(0, 90))}</b>
+          <small>${r.post_date ? rpAu(r.post_date) : ''}${r.topic && r.topic !== 'Other' ? ' · ' + esc(r.topic) : ''}</small>
+          <small>${r.x && r.x >= 1.1 ? `${fmt(r.x, 1)}× the average ${esc(r.platform)} post (${fmt(Math.round(r.avg))} reached)` : `Average ${esc(r.platform)} post: ${fmt(Math.round(r.avg))} reached`}</small>
+          <small>${vid && r.views != null ? fmt(r.views) + ' plays · ' : ''}${r.eng != null ? fmt(r.eng) + ' engagement' : ''}${r.clicks ? ' · ' + fmt(r.clicks) + ' clicks' : ''}</small>
+          ${vidStatsHtml(r, WB)}</div></a>`; }).join('')}</div></div>`;
+
+  /* 5. What to do next: every suggestion is switched on by a figure on this page, and quotes it. */
+  const tips = [];
+  const vAvg = socAvg(P.filter(socIsVid), 'reach'), pAvg = socAvg(P.filter(r => !socIsVid(r)), 'reach');
+  const nV = P.filter(socIsVid).length, nP = P.length - nV;
+  if (vAvg && pAvg && nV > 1 && nP > 1){ const x = vAvg / pAvg;
+    if (x >= 1.5) tips.push(['good', 'Make more videos', `Videos reached ${fmt(x, 1)} times more people per post than photos and carousels (${fmt(Math.round(vAvg))} against ${fmt(Math.round(pAvg))}). ${fmt(nV)} of ${fmt(P.length)} posts were videos.`]);
+    else if (x <= 0.67) tips.push(['warn', 'Lean on photo and carousel posts', `They reached ${fmt(Math.round(pAvg))} people per post against ${fmt(Math.round(vAvg))} for videos.`]); }
+  const top1 = P.filter(r => r.reach != null).sort((a, b) => b.reach - a.reach)[0], allAvg = socAvg(P, 'reach');
+  if (top1 && allAvg && top1.reach >= allAvg * 1.5) tips.push(['good', 'Make another post like the winner', `“${esc((top1.text || '').slice(0, 70))}” reached ${fmt(top1.reach)} people, ${fmt(top1.reach / allAvg, 1)} times the average post. Reuse its opening line, format or topic.`]);
+  if (T.length){ const sv = [...new Set(P.map(r => r.topic))].filter(t => t && t !== 'Other').map(t => { const v = P.filter(r => r.topic === t && socIsVid(r) && r.views != null);
+      return v.length >= 2 ? { t, a:sum(v, 'views') / v.length } : null; }).filter(Boolean).sort((a, b) => b.a - a.a);
+    const allV = vidRows.length ? plays / vidRows.length : null;
+    if (sv.length > 1 && allV && sv[0].a >= allV * 1.2) tips.push(['good', `More on ${esc(sv[0].t)}`, `Its videos averaged ${fmt(Math.round(sv[0].a))} plays, against ${fmt(Math.round(allV))} across all videos.`]); }
+  { const B = vidBench(P), igH = B.Instagram && B.Instagram.hold;
+    if (igH != null && igH < 0.35) tips.push(['warn', 'Win the first 3 seconds', `Only ${fmt(igH * 100)}% of Instagram viewers kept watching past 3 seconds. Open with the payoff: a face, a bold line on screen or the result first, then explain.`]);
+    const tv = P.filter(r => socIsVid(r) && r.avg_watch_ms != null).map(r => ({ r, x:B[r.platform] && B[r.platform].watch ? r.avg_watch_ms / B[r.platform].watch : null })).filter(o => o.x).sort((a, b) => b.x - a.x)[0];
+    if (tv && tv.x >= 1.3) tips.push(['good', 'Copy the best-watched video', `“${esc((tv.r.text || '').slice(0, 60))}” held people for ${secs(tv.r.avg_watch_ms)} on average, ${fmt(tv.x, 1)} times the typical ${esc(tv.r.platform)} video. Reuse its opening, presenter and length.`]); }
+  if (!running && engP && eng != null && eng <= engP * 0.8) tips.push(['warn', 'Ask for comments and shares', `Engagement fell from ${fmt(engP)} in ${pm} to ${fmt(eng)}. Close posts with a question, a poll or a reason to tag someone.`]);
+  const postsPrev = V.prevMonth ? (RAW.sposts || []).filter(r => monthOf(r.post_date) === V.prevMonth).length : 0;
+  if (!running && postsPrev && P.length <= postsPrev - 2) tips.push(['warn', 'Get back to a steady rhythm', `${fmt(P.length)} posts went out, against ${fmt(postsPrev)} in ${pm}.`]);
+  rows.forEach(r => { if (r.followers != null && r.followers < 100 && allAvg != null) { const pa = socAvg(P.filter(x => x.platform === r.platform), 'reach');
+      if (pa != null && pa < 25) tips.push(['warn', `Build the ${esc(r.platform)} audience first`, `The page has ${fmt(r.followers)} followers and each post reached about ${fmt(Math.round(pa))} people. Share posts from a bigger page, invite local contacts to follow, or put a small boost behind the best posts.`]); }
+    else if (!running && r.followers != null && r.followersPrev != null && r.followers < r.followersPrev) tips.push(['warn', `Give people a reason to follow on ${esc(r.platform)}`, `Followers went from ${fmt(r.followersPrev)} to ${fmt(r.followers)}. Posts that teach something people want to keep, or show the team, tend to earn follows.`]); });
+  if (lead && reach >= 500 && rows.filter(r => r.reach != null).length > 1 && lead.reach / reach >= 0.6) tips.push(['good', `Keep ${esc(lead.platform)} as the main channel`, `${fmt(Math.round(lead.reach / reach * 100))}% of daily reach came from ${esc(lead.platform)} (${fmt(lead.reach)} of ${fmt(reach)}).`]);
+  if (tips.length) out += `<div class="card"><div class="cardhead"><div><h3>What to do next</h3><p class="sub">Each suggestion comes from a figure on this page</p></div></div>
+    ${tips.slice(0, 5).map(([sv, t, b]) => callout(sv, t, b)).join('')}</div>`;
+
+  /* 6. The detail. */
+  out += socPerfHtml(P, T, running, 'rest');
   if (P.length){
     const has = k => P.some(r => r[k] != null), cols = [{ k:'post_date', label:'Date', fmt:v => v ? rpAu(v) : '—' }, { k:'platform', label:'Platform' }];
     if (has('post_type')) cols.push({ k:'post_type', label:'Type', fmt:v => v === 'Reel' ? 'Video' : esc(v || '—') });
