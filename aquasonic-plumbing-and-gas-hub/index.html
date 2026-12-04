@@ -5738,6 +5738,93 @@ $('codeCopy').addEventListener('click', async () => {
   badge('HTML copied. Paste it into a Custom HTML block.','ok');
 });
 function closeCode(){ $('codeModal').hidden = true; document.body.style.overflow = ''; }
+
+/* Copy page text (Jhen 04/12/2026): for sites that are not WordPress (GSK is Next.js), the developers paste the copy
+   into their own editor. Copies the page from the H1 to the last FAQ answer as formatted text (headings, paragraphs,
+   lists, bold, links) plus plain text. FAQ answers come out open under their question. Photos, buttons and the
+   contact blocks after the FAQs are left out: they are part of the site's design, not new copy. */
+function pageCopyClean(html){
+  const src = document.createElement('div'); src.innerHTML = String(html || '');
+  const tops = Array.from(src.children);
+  let a = tops.findIndex(t => t.matches('h1') || t.querySelector('h1')); if (a < 0) a = 0;
+  let b = -1; tops.forEach((t, i) => { if (t.matches('details') || t.querySelector('details')) b = i; });
+  if (b < a) b = tops.length - 1;
+  const KEEP = { H1:1, H2:1, H3:1, H4:1, H5:1, H6:1, P:1, UL:1, OL:1, LI:1, STRONG:1, B:1, EM:1, I:1, BR:1, BLOCKQUOTE:1, TABLE:1, THEAD:1, TBODY:1, TR:1, TH:1, TD:1 };
+  const out = document.createElement('div');
+  let lastFaq = null;
+  const walk = (node, into) => {
+    node.childNodes.forEach(n => {
+      if (n.nodeType === 3) { if (n.nodeValue.trim()) into.appendChild(document.createTextNode(n.nodeValue)); return; }
+      if (n.nodeType !== 1) return;
+      const tag = n.tagName.toUpperCase(), cls = String(n.getAttribute('class') || '');
+      if (/^(IMG|PICTURE|SVG|SCRIPT|STYLE|BUTTON|IFRAME|VIDEO|FORM|INPUT|NOSCRIPT)$/.test(tag) || n.hasAttribute('hidden')) return;
+      if (tag === 'A' && /btn|button|cta/i.test(cls)) return;
+      if (/(^|[\s_-])form($|[\s_-])/i.test(cls)) return;   // a mock enquiry form is site design, not copy
+      if (tag === 'DETAILS') {
+        const s = n.querySelector('summary'), q = document.createElement('h3');
+        if (s) { q.textContent = s.textContent.trim(); into.appendChild(q); }
+        const body = document.createElement('div');
+        n.childNodes.forEach(c => { if (c !== s) body.appendChild(c.cloneNode(true)); });
+        walk(body, into); lastFaq = into.lastChild; return;
+      }
+      if (tag === 'SUMMARY') return;
+      if (tag === 'A') { const l = document.createElement('a'); l.setAttribute('href', n.getAttribute('href') || ''); walk(n, l); if (l.textContent.trim()) into.appendChild(l); return; }
+      if (KEEP[tag]) { const e = document.createElement(tag.toLowerCase()); walk(n, e); if (e.textContent.trim() || tag === 'BR') into.appendChild(e); return; }
+      // A wrapper (section, div, span): keep its words, drop the wrapper. Loose text in a block becomes a paragraph.
+      const block = /^(SECTION|DIV|ARTICLE|HEADER|FOOTER|MAIN|ASIDE|FIGURE|FIGCAPTION|NAV)$/.test(tag);
+      // A block with only inline words inside (a trust badge, an icon tile) becomes one paragraph, with spaces kept
+      // between its pieces so "5 stars" and "200+ reviews" do not run together.
+      if (block && n.textContent.trim() && !n.querySelector('h1,h2,h3,h4,h5,h6,p,ul,ol,li,table,details,blockquote,section,article,div')) {
+        const p = document.createElement('p'); walk(n, p);
+        Array.from(p.childNodes).slice(1).forEach(c => p.insertBefore(document.createTextNode(' '), c));
+        p.normalize(); p.innerHTML = p.innerHTML.replace(/\s{2,}/g, ' ').trim();
+        if (p.textContent.trim()) into.appendChild(p); return;
+      }
+      walk(n, into);
+    });
+  };
+  tops.slice(a, b + 1).forEach(t => { const w = document.createElement('div'); w.appendChild(t.cloneNode(true)); walk(w, out); });
+  // Start exactly at the H1 (an eyebrow line above it is design).
+  const h = out.querySelector('h1'); if (h) { while (out.firstChild && out.firstChild !== h) out.removeChild(out.firstChild); }
+  // ...and stop exactly at the last FAQ answer (a map card or button beside the FAQs is design).
+  if (lastFaq && lastFaq.parentNode === out) { while (lastFaq.nextSibling) out.removeChild(lastFaq.nextSibling); }
+  const text = Array.from(out.children).map(e => {
+    if (/^(UL|OL)$/i.test(e.tagName)) return Array.from(e.children).map(li => '- ' + li.textContent.replace(/\s+/g, ' ').trim()).join('\n');
+    return e.textContent.replace(/\s+/g, ' ').trim();
+  }).filter(Boolean).join('\n\n');
+  return { html: out.innerHTML, text: text };
+}
+async function copyPageText(itemId, btn){
+  if (btn) btn.disabled = true;
+  try {
+    const { data: art, error } = await sb.from('ch_item_articles').select('html,version').eq('item_id', itemId).maybeSingle();
+    if (error || !art || !art.html) throw new Error('no page');
+    const c = pageCopyClean(art.html);
+    if (!c.text) throw new Error('empty');
+    let ok = false;
+    try {
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([c.html], { type: 'text/html' }),
+                                                             'text/plain': new Blob([c.text], { type: 'text/plain' }) })]);
+        ok = true;
+      }
+    } catch (e) {}
+    if (!ok) {
+      const box = document.createElement('div'); box.contentEditable = 'true'; box.innerHTML = c.html;
+      box.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(box);
+      const r = document.createRange(); r.selectNodeContents(box); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      sel.removeAllRanges(); box.remove();
+    }
+    if (!ok) throw new Error('blocked');
+    if (btn) { const t = btn.textContent; btn.textContent = 'Copied ✓'; setTimeout(() => { btn.textContent = t; }, 1800); }
+    badge('Page text copied, from the H1 to the last FAQ. Paste it into the page editor.', 'ok');
+    sb.rpc('ch_log_team_event', { p_item_id: itemId, p_kind: 'pack_downloaded', p_detail: { version: art.version, how: 'copied page text' } });
+  } catch (e) {
+    badge('Could not copy the page text. Try again, or open Preview page and select it.', 'err');
+  } finally { if (btn) btn.disabled = false; }
+}
 $('codeClose').addEventListener('click', closeCode);
 $('codeModal').addEventListener('click', e => { if (e.target.id === 'codeModal') closeCode(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('codeModal').hidden) closeCode(); });
@@ -8173,6 +8260,7 @@ function picCard(r, staff){
       + (art && !li
         ? '<button class="notebtn wpbtn" type="button" data-wppack="'+id+'" title="HTML with headings, photos, SEO details and schema, ready for WordPress">WordPress pack</button>'
           + '<button class="notebtn wpbtn" type="button" data-wpcopy="'+id+'" title="See the post and its HTML, then copy it for a WordPress Custom HTML block">View &amp; copy HTML</button>' : '')
+      + (art && pg ? '<button class="notebtn wpbtn" type="button" data-pagecopy="'+id+'" title="Copy the page copy from the H1 to the last FAQ, with headings and lists, to paste into any website editor">Copy page text</button>' : '')
       + (art && li
         ? '<button class="notebtn wpbtn" type="button" data-lipack="'+id+'" title="Article ready to paste, banner, meta and promo post">LinkedIn pack</button>' : '')
       + (canMark
@@ -8326,6 +8414,7 @@ function itemCard(r, staff){
       + (staff && ARTICLES[r.id] && !li
           ? '<button class="notebtn wpbtn" type="button" data-wppack="'+id+'" title="HTML with headings, photos, SEO details and schema, ready for WordPress">WordPress pack</button>'
             + '<button class="notebtn wpbtn" type="button" data-wpcopy="'+id+'" title="See the post and its HTML, then copy it for a WordPress Custom HTML block">View &amp; copy HTML</button>' : '')
+      + (staff && ARTICLES[r.id] && isPage(r) ? '<button class="notebtn wpbtn" type="button" data-pagecopy="'+id+'" title="Copy the page copy from the H1 to the last FAQ, with headings and lists, to paste into any website editor">Copy page text</button>' : '')
       + (staff && ARTICLES[r.id] && li
           ? '<button class="notebtn wpbtn" type="button" data-lipack="'+id+'" title="Article ready to paste, banner, meta and promo post">LinkedIn pack</button>' : '')
       + link(r.doc_url, '', 'Draft') + link(r.live_url, 'live', isPage(r) ? 'View page' : 'Live')
@@ -8732,6 +8821,7 @@ function wireMonthBrief(el, t){
     el.querySelector('[data-qcbox="'+b.dataset.qccancel+'"]').classList.add('hide');
   }));
   el.querySelectorAll('[data-wpcopy]').forEach(b => b.addEventListener('click', () => copyWpHtml(b.dataset.wpcopy, b)));
+  el.querySelectorAll('[data-pagecopy]').forEach(b => b.addEventListener('click', () => copyPageText(b.dataset.pagecopy, b)));
   el.querySelectorAll('[data-lipack]').forEach(b => b.addEventListener('click', () => buildLinkedInPack(b.dataset.lipack, b)));
   el.querySelectorAll('[data-lipost]').forEach(b => b.addEventListener('click', () => openLinkedInPreview(b.dataset.lipost)));
   el.querySelectorAll('[data-promo]').forEach(b => b.addEventListener('click', () => {
