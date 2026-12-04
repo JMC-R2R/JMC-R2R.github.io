@@ -7272,8 +7272,25 @@ function pcCover(r){
   if (r.deliverable === 'linkedin_article' && r.banner_url) return r.banner_url;
   // card_image_url: the live page's own photo, for pieces written before content lived in the hub.
   if (!pcArt(r)) return r.card_image_url || '';
+  // A photo chosen for the card wins over the article's own (Jhen 04/12/2026: Aquasonic's pages open with a logo).
+  if (r.card_image_url) return r.card_image_url;
   if (!(r.id in PCCOVER)) pcQueue(r.id);
-  return PCCOVER[r.id] || r.card_image_url || '';
+  return PCCOVER[r.id] || '';
+}
+// The card photo from an article is its first real photo. Logos, icons and badges are skipped: svg and gif
+// files, images 120px or smaller, and file names starting logo, icon, favicon, avatar or badge.
+function pcFirstPhoto(html){
+  const tags = String(html || '').match(/<img\b[^>]*>/gi) || [];
+  for (const t of tags) {
+    const m = t.match(/\bsrc\s*=\s*["']([^"']+)["']/i);
+    if (!m || !/^https:\/\//i.test(m[1])) continue;
+    const file = (m[1].split(/[?#]/)[0].split('/').pop() || '').toLowerCase();
+    if (/\.(svg|gif)$/.test(file) || /^(logo|icon|favicon|avatar|badge)/.test(file)) continue;
+    const w = t.match(/\bwidth\s*=\s*["']?(\d+)/i), h = t.match(/\bheight\s*=\s*["']?(\d+)/i);
+    if ((w && +w[1] <= 120) || (h && +h[1] <= 120)) continue;
+    return m[1];
+  }
+  return '';
 }
 function pcComments(r){
   if (!pcArt(r)) return [];
@@ -7292,8 +7309,7 @@ async function pcLoad(){
   if (!a.error) {
     need.forEach(id => { PCCOVER[id] = ''; });
     (a.data || []).forEach(x => {
-      const m = String(x.html || '').match(/<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/i);
-      PCCOVER[x.item_id] = m && /^https:\/\//i.test(m[1]) ? m[1] : '';
+      PCCOVER[x.item_id] = pcFirstPhoto(x.html);
     });
   }
   if (!c.error) {
