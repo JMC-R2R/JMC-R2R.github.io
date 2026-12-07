@@ -50,7 +50,7 @@ let RAW = {}, V = {};
 /* Month review (Jhen and Jose, 07/12/2026): once a monthly report is published for this client
    (pa_monthly_reviews, see assets/month-review.js) it becomes the first tab, with the Overview
    underneath it, so the Overview tab itself steps aside. No report, no change. */
-let MREV = [], MRV_NODE = null;
+let MREV = [], MRV_NODES = {};
 LABEL.month = 'Month review';
 
 /* ---------------------------------------------------------------- helpers */
@@ -375,11 +375,13 @@ function renderAll(){
     adm_brief: viewAdmBrief, adm_launch: viewAdmLaunch, adm_plan: viewAdmPlan, review: viewReview,
     month: viewMonth,
   }[state.tab] || (() => emptyState('Unknown tab', 'Nothing to render.')))();
-  /* The report frame is built once and moved back in, so changing month does not reload it. */
+  /* Each month's report frame is built once and moved back in, so switching months does not
+     reload it. A month without a report says so (only that month's report is shown). */
   const mslot = $('#mrvbox');
   if (mslot && window.R2RMonthReview) {
-    if (!MRV_NODE) { MRV_NODE = document.createElement('div'); window.R2RMonthReview.mount(MRV_NODE, { sb, rows: MREV }); }
-    mslot.replaceWith(MRV_NODE);
+    if (!MRV_NODES[state.month]) { MRV_NODES[state.month] = document.createElement('div');
+      window.R2RMonthReview.show(MRV_NODES[state.month], { sb, rows: MREV, month: state.month }); }
+    mslot.replaceWith(MRV_NODES[state.month]);
   }
   /* The admin tabs are not month-scoped, so the month bar would only mislead there. */
   const mb = $('.monthbar'); if (mb) mb.style.display = isAdm(state.tab) ? 'none' : '';
@@ -3099,7 +3101,7 @@ function renderGate(msg){
 }
 
 async function loadMonthReview(){
-  try { await import('./month-review.js?v=20261207'); MREV = await window.R2RMonthReview.list(CFG.slug, sb); }
+  try { await import('./month-review.js?v=20261207b'); MREV = await window.R2RMonthReview.list(CFG.slug, sb); }
   catch (e) { console.warn('month review', e && e.message); MREV = []; }
 }
 
@@ -3122,6 +3124,10 @@ async function start(){
   const h = (location.hash || '').replace('#','');
   if (h && visible().includes(h) && enabled(h)) state.tab = h;
   else if (MREV.length) state.tab = 'month';
+  /* The dashboard opens on the current month, but the newest report is last month's:
+     the Month review lands on the newest report's month. */
+  if (state.tab === 'month') { const last = String(MREV[0].period).slice(0, 7);
+    if (state.months.includes(last) && state.month !== last) { state.month = last; applyMonth(); } }
   renderAll();
 }
 

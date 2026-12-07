@@ -7,7 +7,9 @@
    has been published for them, so dashboards without one are unchanged.
    Shared by the marketing dashboard (assets/dashboard.js), Cobalt and Manor.
    Usage: await R2RMonthReview.list(slug[, sb[, token]]) -> rows (newest first)
-          R2RMonthReview.mount(box, { slug, sb, token, rows })                                   */
+          R2RMonthReview.show(box, { sb, token, rows, month: 'YYYY-MM' })
+   Each report belongs to its own month: picking a month with no report (a later month, or an
+   earlier one before reports started) says the report for that month is unavailable (Jhen, 07/12/2026).                                   */
 (function () {
   const SB_URL = 'https://tjgrtrazyepvbcmmdhet.supabase.co';
   const SB_KEY = 'sb_publishable_FeX9cGqiIHCfAlWA_yTJ9g_u_TM48T8';
@@ -58,6 +60,7 @@
   box-shadow:0 10px 30px rgba(0,0,0,.25)}
 .mrv-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .mrv-wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#cfd3dc;font-size:15px;padding:20px;text-align:center}
+.mrv-none{padding:34px 26px;border-radius:14px;background:rgba(127,127,127,.10);font-size:16px;line-height:1.5}
 .mrv-more{margin-top:34px;padding-top:24px;border-top:1px solid rgba(127,127,127,.25)}`;
     document.head.appendChild(s);
   }
@@ -113,5 +116,16 @@
     draw();
   }
 
-  window.R2RMonthReview = { list, mount };
+  function show(box, opt) {
+    if (!box) return;
+    const month = String(opt.month || '').slice(0, 7);
+    const r = (opt.rows || []).find(x => String(x.period).slice(0, 7) === month);
+    if (r) return mount(box, Object.assign({}, opt, { rows: [r] }));
+    style();
+    const name = month ? monthName(month + '-01') : 'this month';
+    box.innerHTML = `<section class="mrv"><p class="mrv-eb">Month review</p><h2 class="mrv-h">${esc(name)}</h2>
+      <div class="mrv-none">Your report for ${esc(name)} is unavailable.</div></section>`;
+  }
+
+  window.R2RMonthReview = { list, mount, show };
 })();
