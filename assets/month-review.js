@@ -98,9 +98,12 @@
     };
     async function frame(el, r) {
       try {
-        const { data: blob, error } = await sb.storage.from(BUCKET).download(r.html_path);
+        // A fresh signed URL each time, fetched with no-store, so a replaced report shows at once (storage objects carry max-age=3600).
+        const { data: su, error } = await sb.storage.from(BUCKET).createSignedUrl(r.html_path, 600);
         if (error) throw error;
-        const html = await blob.text();
+        const res = await fetch(su.signedUrl, { cache: 'no-store' });
+        if (!res.ok) throw new Error('report ' + res.status);
+        const html = await res.text();
         if (!el.isConnected) return;
         const f = document.createElement('iframe');
         f.setAttribute('sandbox', 'allow-scripts allow-popups');
