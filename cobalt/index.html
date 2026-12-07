@@ -714,6 +714,7 @@ html.embed .pinhint{bottom:calc(var(--embed-bottom,0px) + 20px)}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="../assets/month-review.js?v=20261207"></script>
 <script>
 const SB_URL="https://tjgrtrazyepvbcmmdhet.supabase.co";
 const SB_KEY="sb_publishable_FeX9cGqiIHCfAlWA_yTJ9g_u_TM48T8";
@@ -2354,12 +2355,31 @@ async function boot(){
   const me=AUTHORS.find(a=>a.email===email);
   ME={email,isAuthor:!!me&&me.team!=='client',isAdmin:!!me?.is_admin,team:me?.team||null,name:me?.name||session?.user?.user_metadata?.name||(email?email.split("@")[0]:"You"),avatar:me?.avatar_path||null,role:me?.role_title||null};
   renderAll();
+  mrvMount();
   document.getElementById("gate").style.display="none";
   document.getElementById("app").style.display="block";
   // The hub opens /cobalt/#<section> for a #reporting/<section> link.
   const want=location.hash.slice(1);
   if(EMBED&&secs[want])show(want);
   setTimeout(()=>maybeTour("overview"),500);
+}
+
+/* Month review (Jhen and Jose, 07/12/2026): once a monthly report is published (assets/month-review.js),
+   the Overview tab becomes "Month review": the report with a Download report button first, and the
+   Overview's own figures underneath it. No report, no change. */
+let MRV_DONE=false;
+async function mrvMount(){
+  if(MRV_DONE||!window.R2RMonthReview)return; MRV_DONE=true;
+  try{
+    const rows=await R2RMonthReview.list("cobalt-constructions",sb);
+    if(!rows.length)return;
+    const b=document.querySelector('.tab[data-tab="overview"]'); if(b)b.textContent="Month review";
+    const ov=document.getElementById("overview"), box=document.createElement("div");
+    ov.insertBefore(box,ov.firstChild);
+    const more=document.createElement("div"); more.className="eyebrow"; more.style.cssText="margin-top:30px;padding-top:22px;border-top:1px solid var(--line,rgba(127,127,127,.25))"; more.textContent="More from this month";
+    box.after(more);
+    R2RMonthReview.mount(box,{sb,rows});
+  }catch(e){console.warn("month review",e&&e.message);}
 }
 
 /* auth */
