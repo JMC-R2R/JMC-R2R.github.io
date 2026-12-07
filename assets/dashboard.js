@@ -47,6 +47,11 @@ const SOLD_AS = { seo:'SEO reporting', map_grid:'Map pack grid tracking', gbp:'G
 
 const state = { role:null, realRole:null, view:'admin', tab:'overview', month:null, months:[] };
 let RAW = {}, V = {};
+/* Month review (Jhen and Jose, 07/12/2026): once a monthly report is published for this client
+   (pa_monthly_reviews, see assets/month-review.js) it becomes the first tab, with the Overview
+   underneath it, so the Overview tab itself steps aside. No report, no change. */
+let MREV = [], MRV_NODE = null;
+LABEL.month = 'Month review';
 
 /* ---------------------------------------------------------------- helpers */
 const num = n => (n == null || Number.isNaN(n)) ? null : n;
@@ -293,8 +298,8 @@ function applyMonth(){
 /* ---------------------------------------------------------------- render */
 /* `negatives` is part of the paid ads contract, so it shares paid_ads' switch. */
 const modOf = m => m === 'negatives' ? 'paid_ads' : m;
-const enabled = m => m === 'overview' || m === 'review' || isAdm(m) || !!CFG.modules[modOf(m)]?.enabled;
-const visible = () => ORDER.filter(m => m === 'overview' || CFG.modules[modOf(m)])
+const enabled = m => m === 'overview' || m === 'month' || m === 'review' || isAdm(m) || !!CFG.modules[modOf(m)]?.enabled;
+const visible = () => (MREV.length ? ['month'] : []).concat(ORDER.filter(m => (m === 'overview' && !MREV.length) || CFG.modules[modOf(m)]))
   .flatMap(m => m === 'paid_ads' && reviewOn() ? [m, 'review'] : [m]).concat(adminOn() ? ADMIN_ORDER : []);
 
 function kpi(label, value, foot){
@@ -368,7 +373,14 @@ function renderAll(){
     geo: viewGeo, paid_ads: viewPaid, negatives: viewNegatives, social: viewSocial, leads_crm: viewLeads,
     adm_onboarding: viewAdmOnboarding, adm_call: viewAdmCall, adm_discovery: viewAdmDiscovery,
     adm_brief: viewAdmBrief, adm_launch: viewAdmLaunch, adm_plan: viewAdmPlan, review: viewReview,
+    month: viewMonth,
   }[state.tab] || (() => emptyState('Unknown tab', 'Nothing to render.')))();
+  /* The report frame is built once and moved back in, so changing month does not reload it. */
+  const mslot = $('#mrvbox');
+  if (mslot && window.R2RMonthReview) {
+    if (!MRV_NODE) { MRV_NODE = document.createElement('div'); window.R2RMonthReview.mount(MRV_NODE, { sb, rows: MREV }); }
+    mslot.replaceWith(MRV_NODE);
+  }
   /* The admin tabs are not month-scoped, so the month bar would only mislead there. */
   const mb = $('.monthbar'); if (mb) mb.style.display = isAdm(state.tab) ? 'none' : '';
   $('#monthlabel').textContent = monthName(state.month);
@@ -624,6 +636,10 @@ function viewOverview(){
       out += `<p class="eyebrow" style="margin-top:26px">Month on month</p><div class="momgrid">${mom.join('')}</div>`;
   }
   return out;
+}
+
+function viewMonth(){
+  return `<div id="mrvbox"></div><div class="mrv-more">${viewOverview()}</div>`;
 }
 
 function momCard(label, cur, prev, vals){
@@ -3082,6 +3098,11 @@ function renderGate(msg){
   askEmail();
 }
 
+async function loadMonthReview(){
+  try { await import('./month-review.js?v=20261207'); MREV = await window.R2RMonthReview.list(CFG.slug, sb); }
+  catch (e) { console.warn('month review', e && e.message); MREV = []; }
+}
+
 async function start(){
   const { data: client } = await sb.from('md_clients').select('*').eq('slug', CFG.slug).single();
   if (!client) return renderGate('This account cannot see this dashboard.');
@@ -3093,13 +3114,14 @@ async function start(){
     .eq('client_id', client.id).eq('user_id', session?.user?.id).maybeSingle();
   state.role = state.realRole = access?.role || 'viewer';
 
-  await Promise.all([loadData(), loadAdmin(), loadReview()]);
+  await Promise.all([loadData(), loadAdmin(), loadReview(), loadMonthReview()]);
   if (isStaff()) { try { state.view = localStorage.getItem('md-view-' + CFG.slug) === 'client' ? 'client' : 'admin'; } catch (e) {}
     if (state.view === 'client') { state.role = 'viewer'; document.documentElement.classList.add('clientview'); } }
   applyMonth();
   renderShell();
   const h = (location.hash || '').replace('#','');
   if (h && visible().includes(h) && enabled(h)) state.tab = h;
+  else if (MREV.length) state.tab = 'month';
   renderAll();
 }
 

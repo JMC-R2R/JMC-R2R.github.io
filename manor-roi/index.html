@@ -702,6 +702,7 @@
   .cr-rules{margin:0;padding-left:18px;font-size:13.5px;line-height:1.7;color:var(--white)}
   .cr-foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,170px));gap:12px;margin-top:12px}
 </style>
+<script src="../assets/month-review.js?v=20261207"></script>
 </head>
 <body data-theme="search">
 <div id="neonFrame"></div>
@@ -756,6 +757,7 @@
 <!-- Sticky navigation: tabs + month selector stay in reach while scrolling a long view -->
 <nav class="navbar" aria-label="Dashboard sections">
   <div class="tabs" role="tablist">
+    <button class="tab" id="tabMonth" role="tab" onclick="showView('month')" style="display:none"><span class="ti">▦</span>Month review</button>
     <button class="tab active" id="tabSearch" role="tab" onclick="showView('search')"><span class="ti">◎</span>Search &amp; Local</button>
     <button class="tab" id="tabBench" role="tab" onclick="showView('bench')"><span class="ti">▤</span>Benchmarking</button>
     <button class="tab" id="tabReels" role="tab" onclick="showView('reels')"><span class="ti">▶</span>Reels &amp; Posts<span class="tnew">New</span></button>
@@ -768,6 +770,10 @@
 </nav>
 
 <!-- ===== ROI VIEW ===== -->
+<!-- Month review (Jhen and Jose, 07/12/2026): the monthly report with a Download report button,
+     as on Steve Pallas's dashboard. Only shows once a report is published (assets/month-review.js). -->
+<div class="view" id="viewMonth" data-anchor="sec:month"><div id="mrvBox"></div></div>
+
 <div class="view" id="viewRoi" data-anchor="sec:roi">
 
 <div class="monthnotice" id="roiEmpty" hidden></div>
@@ -1513,9 +1519,12 @@ async function startApp(){
   CR_JUMP = /^#paid\/creative/.test(location.hash || '');
   if(h.period) PERIOD = h.period;
   await loadMonths();
+  await mrvLoad();
   // Search & Local is the landing view — it's the benchmark Mario opens the dashboard for.
   // An explicit hash still wins, so existing #roi / #social links keep working.
-  if(h.view === 'roi') showView('roi');
+  // Once a monthly report is published, the Month review is the landing view (07/12/2026).
+  if(MRV_ROWS.length && (!h.view || h.view === 'month')) showView('month');
+  else if(h.view === 'roi') showView('roi');
   else if(h.view === 'social') showView('social');
   else if(h.view === 'bench') showView('bench');
   else if(h.view === 'reels') showView('reels');
@@ -3167,7 +3176,31 @@ function aiChart(rows){
 }
 
 /* ---------- view tabs ---------- */
+let MRV_ROWS = [];
+async function mrvLoad(){
+  try{
+    if(!window.R2RMonthReview) return;
+    const tok = (SESSION && SESSION.access_token) || '';
+    MRV_ROWS = await R2RMonthReview.list('manor-on-high', null, tok);
+    if(!MRV_ROWS.length) return;
+    $('tabMonth').style.display = '';
+    R2RMonthReview.mount($('mrvBox'), { slug:'manor-on-high', token:tok, rows:MRV_ROWS });
+  }catch(e){ console.warn('month review', e && e.message); }
+}
 function showView(v){
+  const mv = v === 'month' && MRV_ROWS.length > 0;
+  $('viewMonth').classList.toggle('active', mv);
+  $('tabMonth').classList.toggle('active', mv);
+  if(mv){
+    document.querySelectorAll('.view').forEach(x => { if(x.id !== 'viewMonth') x.classList.remove('active'); });
+    document.querySelectorAll('.tabs .tab').forEach(x => { if(x.id !== 'tabMonth') x.classList.remove('active'); });
+    document.body.dataset.theme = 'search';
+    $('viewLabel').textContent = 'Month review';
+    history.replaceState(null, '', '#month' + (PERIOD ? '/' + PERIOD : ''));
+    if (EMBED) try { window.parent.postMessage({ r2rDashboardTab: 'month' }, location.origin); } catch (e) {}
+    $('tabMonth').scrollIntoView && $('tabMonth').scrollIntoView({block:'nearest', inline:'nearest'});
+    return;
+  }
   if(v!=='social' && v!=='search' && v!=='bench' && v!=='ai' && v!=='reels' && v!=='paid') v='roi';
   $('viewAi').classList.toggle('active',     v==='ai');
   $('tabAi').classList.toggle('active',      v==='ai');
