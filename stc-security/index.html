@@ -623,11 +623,11 @@ table.gr td.up{color:var(--stc);font-weight:700}
   <p class="gr-lede" id="grSum">Loading…</p>
 </section>
 <section aria-labelledby="grp-h" style="margin-top:26px">
-  <div class="sec-head"><h2 id="grp-h">Three stages, one top postcode</h2><p id="grTopLab">Registrations in the top postcode at each stage, all sources, duplicates removed.</p></div>
+  <div class="sec-head"><h2 id="grp-h">Four stages, one top postcode</h2><p id="grTopLab">Registrations in the top postcode at each stage, all sources, duplicates removed.</p></div>
   <div class="gr-ph" id="grPh"><div class="empty">Loading…</div></div>
 </section>
 <section aria-labelledby="grr-h" style="margin-top:30px">
-  <div class="sec-head"><h2 id="grr-h">Last 14 days recap</h2><p id="grRLab"></p></div>
+  <div class="sec-head"><h2 id="grr-h">The stage 3 switch: 7 days before and after</h2><p id="grRLab"></p></div>
   <div class="kpis" id="grK"><div class="empty">Loading…</div></div>
   <div class="chart" style="margin-top:16px">
     <h3 class="eyebrow" style="margin:0 0 4px">Registrations per day · red = the five focus postcodes · grey = everywhere else · dashed line = new campaigns start</h3>
@@ -646,8 +646,8 @@ table.gr td.up{color:var(--stc);font-weight:700}
   <div class="scroll"><table class="gr"><thead><tr><th>Postcode</th><th class="r">Stage 1 / day</th><th class="r">Stage 2 / day</th><th class="r">Stage 3 / day</th><th class="r">Stage 3 total</th><th class="r">All time</th><th class="r">Change, stage 2 → 3</th></tr></thead><tbody id="grTb"></tbody></table></div>
 </section>
 <section aria-labelledby="grc-h" style="margin-top:30px">
-  <div class="sec-head"><h2 id="grc-h">The focused campaigns</h2><p>One Meta campaign per postcode, instant form, from 12/11/2026.</p></div>
-  <div class="scroll"><table class="gr"><thead><tr><th>Campaign</th><th>Status at 19/11</th><th class="r">Spend</th><th class="r">Leads (Meta)</th><th class="r">Cost per lead</th><th class="r">Registrations in postcode</th><th class="r">Cost per registration</th></tr></thead><tbody id="grCt"></tbody></table></div>
+  <div class="sec-head"><h2 id="grc-h">The focused campaigns</h2><p>One Meta campaign per postcode, instant form, from 12/11/2026. 3029 restarted on its own from 07/12/2026.</p></div>
+  <div class="scroll"><table class="gr"><thead><tr><th>Campaign</th><th>Status at 08/12</th><th class="r">Spend</th><th class="r">Leads (Meta)</th><th class="r">Cost per lead</th><th class="r">Registrations in postcode</th><th class="r">Cost per registration</th></tr></thead><tbody id="grCt"></tbody></table></div>
   <p class="note" id="grCNote" style="margin-top:12px"></p>
 </section>
 <section aria-labelledby="grn-h" style="margin-top:30px">
@@ -1353,12 +1353,14 @@ function renderOverview(){
    Registrations come live from the leads doc; spend from the spend doc. Stage dates and the
    campaign status column are fixed facts about how the account was run. */
 const GR_FOCUS=["3029","3030","3024","3338","3023"], GR_PREV=["3024","3029","3030","3064","3977"];
-const GR_SOLO="2026-11-18", GR_SOLO_PC="3029"; /* first full day the ads ran on 3029 alone (others paused 16-17/11) */
-const GR_ST={"3029":"Live","3030":"Paused 17/11","3024":"Paused 16/11","3338":"Paused 16/11","3023":"Paused 16/11"};
+const GR_SOLO="2026-12-07", GR_SOLO_PC="3029"; /* first full day of the current 3029-only campaign (stage 4 restart) */
+const GR_SOLO_PREV=["2026-11-18","2026-11-22"]; /* 3029 alone in November: first full day to last full day before the 23/11 pause */
+const GR_ST={"3029":"Live from 07/12 (paused 23/11)","3030":"Paused 17/11","3024":"Paused 16/11","3338":"Paused 16/11","3023":"Paused 16/11"};
 const GR_PH=[
   {n:"Stage 1",t:"Melbourne-wide mapping",from:"2026-10-01",to:"2026-11-01",d:"Eight regions across Melbourne on equal budgets, to find where demand is."},
   {n:"Stage 2",t:"High-performing postcodes test",from:"2026-11-02",to:"2026-11-11",d:"Two campaigns at A$44/day on 3024, 3029, 3030, 3064 and 3977, with the regional campaigns still running."},
-  {n:"Stage 3",t:"Focused postcode campaigns",from:"2026-11-12",to:null,d:"Budget moved to one campaign per postcode (3029, 3030, 3024, 3338, 3023), then narrowed to 3029 from 17/11."}];
+  {n:"Stage 3",t:"Focused postcode campaigns",from:"2026-11-12",to:"2026-11-23",d:"Budget moved to one campaign per postcode (3029, 3030, 3024, 3338, 3023), then narrowed to 3029 from 17/11. Ads paused 23/11."},
+  {n:"Stage 4",t:"3029 restart",from:"2026-12-07",to:null,d:"A new 3029 campaign (Advantage+, instant form), running from 07/12 after the ads were paused from 23/11."}];
 function grDays(a,b){return Math.round((new Date(b+"T00:00:00")-new Date(a+"T00:00:00"))/864e5)+1}
 function grAdd(iso,n){const d=new Date(iso+"T00:00:00");d.setDate(d.getDate()+n);return isoL(d)}
 function grRate(x){return x>=10?x.toFixed(0):x.toFixed(1)}
@@ -1367,34 +1369,36 @@ function renderGrowth(){
   const S=spendDoc, rows=(leadsDoc.rows||[]).filter(r=>r.p&&isVic(r.p));
   const end=grAdd(leadsDoc.asOf,-1);               /* last full day */
   const ph=GR_PH.map(x=>({...x,to:x.to||end}));
-  ph.forEach(x=>{x.len=grDays(x.from,x.to)});
+  ph.forEach(x=>{x.len=Math.max(0,grDays(x.from,x.to))});
+  const CUR=ph.length-1;
   const allR=leadsDoc.rows||[], cnt=(p,a,b)=>(p?rows:allR).filter(r=>(!p||(Array.isArray(p)?p.includes(r.p):r.p===p))&&r.d>=a&&r.d<=b).length;
   // top postcode = most registrations in stage 3
   const s3={};rows.filter(r=>GR_FOCUS.includes(r.p)&&r.d>=ph[2].from&&r.d<=ph[2].to).forEach(r=>s3[r.p]=(s3[r.p]||0)+1);
   const top=Object.entries(s3).sort((a,b)=>b[1]-a[1])[0]; if(!top) return;
   const T=top[0], TN=NAMES[T]?" "+NAMES[T]:"";
-  const tv=ph.map(x=>cnt(T,x.from,x.to)), tr=ph.map((x,i)=>tv[i]/x.len), allT=rows.filter(r=>r.p===T).length;
+  const tv=ph.map(x=>cnt(T,x.from,x.to)), tr=ph.map((x,i)=>x.len?tv[i]/x.len:0), allT=rows.filter(r=>r.p===T).length;
   const mult=tr[1]>0?tr[2]/tr[1]:null;
-  // 14-day recap: 7 days before the switch vs 7 after (or the last 14 full days)
-  const rTo=end, rFrom=grAdd(end,-13), split=ph[2].from;
+  // 14-day recap: the 7 days before the stage 3 switch vs the 7 days after
+  const split=ph[2].from, rFrom=grAdd(split,-7), rTo=grAdd(split,6)<end?grAdd(split,6):end;
   const wA=[rFrom,grAdd(split,-1)], wB=[split,rTo];
   const fA=cnt(GR_FOCUS,wA[0],wA[1]), fB=cnt(GR_FOCUS,wB[0],wB[1]), aA=cnt(null,wA[0],wA[1]), aB=cnt(null,wB[0],wB[1]);
   const tA=cnt(T,wA[0],wA[1]), tB=cnt(T,wB[0],wB[1]);
   const sd=S?(S.days||[]):[], sp=(a,b)=>sd.filter(x=>x.d>=a&&x.d<=b).reduce((t,x)=>t+x.s,0), ml=(a,b)=>sd.filter(x=>x.d>=a&&x.d<=b).reduce((t,x)=>t+(x.l||0),0);
   $("grAsOf").textContent="Registrations to "+dmy(end)+(S?" · Meta spend to "+dmy(S.asOf<end?S.asOf:end):"")+". Updates every morning.";
   const xT=mult?Math.round(mult*10)/10:null;
-  $("grSum").innerHTML="Since the ads were narrowed on "+dmy(split)+", <strong>"+T+esc(TN)+"</strong> has gone from about <strong>"+grRate(tr[1])+" registrations a day to "+grRate(tr[2])+"</strong>"+(xT?" ("+xT+"× faster)":"")+". "
-    +"<strong>"+tv[2]+" of its "+allT+" registrations</strong> to date ("+Math.round(tv[2]/allT*100)+"%) came in the last "+ph[2].len+" days. "
+  const c4=ph[CUR], P4=GR_SOLO_PC, r4=c4.len?cnt(P4,c4.from,c4.to):0, s4=c4.len?" The ads restarted on "+P4+" on "+dmy(c4.from)+": <strong>"+r4+" registration"+(r4===1?"":"s")+"</strong> there in the "+c4.len+" full day"+(c4.len===1?"":"s")+" since.":" The ads restarted on "+P4+" on "+dmy(c4.from)+"; its first full day shows here the next morning.";
+  $("grSum").innerHTML="When the ads were narrowed on "+dmy(split)+", <strong>"+T+esc(TN)+"</strong> went from about <strong>"+grRate(tr[1])+" registrations a day to "+grRate(tr[2])+"</strong>"+(xT?" ("+xT+"× faster)":"")+". "
+    +"<strong>"+tv[2]+" of its "+allT+" registrations</strong> to date ("+Math.round(tv[2]/allT*100)+"%) came in those "+ph[2].len+" days of stage 3."+s4+" "
     +"Across the five focus postcodes, registrations went from <strong>"+fA+"</strong> in the week before the switch to <strong>"+fB+"</strong> in the week after.";
   // stage cards
   const P=$("grPh");P.innerHTML="";
-  ph.forEach((x,i)=>{const c=document.createElement("div");c.className="ov-card"+(i===2?" now":"");
-    const ch=i>0&&tr[i-1]>0?Math.round(tr[i]/tr[i-1]*10)/10:null;
+  ph.forEach((x,i)=>{const c=document.createElement("div");c.className="ov-card"+(i===CUR?" now":"");
+    const ch=x.len&&i>0&&tr[i-1]>0?Math.round(tr[i]/tr[i-1]*10)/10:null;
     c.innerHTML='<div class="when"></div><h3></h3><div class="big"></div><p class="rt"></p><p class="ds"></p>';
-    c.children[0].textContent=x.n+" · "+dmy(x.from).slice(0,5)+" to "+dmy(x.to).slice(0,5)+" · "+x.len+" days";
+    c.children[0].textContent=x.n+" · "+dmy(x.from).slice(0,5)+(x.len?" to "+dmy(x.to).slice(0,5)+" · "+x.len+" day"+(x.len===1?"":"s"):" · started");
     c.children[1].textContent=x.t;
-    c.children[2].innerHTML=tv[i]+"<small>registrations in "+T+"</small>";
-    c.children[3].innerHTML=grRate(tr[i])+" a day"+(ch&&ch>1?' <span class="gr-x">'+ch+'× stage '+i+'</span>':"");
+    c.children[2].innerHTML=x.len?tv[i]+"<small>registrations in "+T+"</small>":"—<small>first full day shows the next morning</small>";
+    c.children[3].innerHTML=x.len?grRate(tr[i])+" a day"+(ch&&ch>1?' <span class="gr-x">'+ch+'× stage '+i+'</span>':""):"";
     c.children[4].textContent=x.d;P.appendChild(c)});
   $("grTopLab").textContent="Registrations in "+T+TN+", the top postcode, at each stage. All sources, duplicates removed.";
   // KPIs
@@ -1433,15 +1437,15 @@ function renderGrowth(){
     $("grExpH").textContent=PN+" on its own: what to expect";
     if(end<GR_SOLO){E.innerHTML='<div class="empty">The first full day on '+PC+' alone is '+dmy(GR_SOLO)+'. Check back tomorrow.</div>';return}
     const nD=grDays(GR_SOLO,end), regs=cnt(PC,GR_SOLO,end), pace=regs/nD, spT=sp(GR_SOLO,end), spD=spT/nD, cpr=regs?spT/regs:null, tot=cnt(PC,"0000",end);
-    const before=cnt(PC,ph[2].from,grAdd(GR_SOLO,-2)), bD=grDays(ph[2].from,grAdd(GR_SOLO,-2)), bPace=before/bD;
-    $("grExpLede").textContent="Since "+dmy(GR_SOLO)+" all Meta spend has gone to "+PC+". Figures below use the "+nD+" full day"+(nD===1?"":"s")+" since then and update every morning.";
+    const before=cnt(PC,GR_SOLO_PREV[0],GR_SOLO_PREV[1]), bD=grDays(GR_SOLO_PREV[0],GR_SOLO_PREV[1]), bPace=before/bD;
+    $("grExpLede").textContent="Since the restart on "+dmy(GR_SOLO)+" all Meta spend has gone to "+PC+". Figures below use the "+nD+" full day"+(nD===1?"":"s")+" since then and update every morning.";
     const t=(v,l,sub,cls)=>{const d=document.createElement("div");d.className="kpi "+(cls||"");d.innerHTML='<div class="eyebrow"></div><div class="v num"></div><div class="s"></div>';d.children[0].textContent=l;d.children[1].textContent=v;d.children[2].textContent=sub;E.appendChild(d)};
-    t(grRate(pace)+" / day","Registrations in "+PC,"Was "+grRate(bPace)+" a day with five postcodes ("+dmy(ph[2].from).slice(0,5)+"–"+dmy(grAdd(GR_SOLO,-2)).slice(0,5)+")","lead");
+    t(grRate(pace)+" / day","Registrations in "+PC,"Was "+grRate(bPace)+" a day on "+PC+" alone in November ("+dmy(GR_SOLO_PREV[0]).slice(0,5)+"–"+dmy(GR_SOLO_PREV[1]).slice(0,5)+")","lead");
     if(S) t(aud0(spD)+" / day","Meta spend","All of it on the "+PC+" campaign");
     if(S&&cpr) t(aud(cpr),"Cost per "+PC+" registration","Meta spend ÷ "+PC+" registrations since "+dmy(GR_SOLO).slice(0,5));
     t(n0(tot),"All time in "+PC,"To "+dmy(end));
     const d7=grAdd(end,7); t("≈ "+n0(Math.round(tot+pace*7)),"Expected by "+dmy(d7).slice(0,5),"If the "+grRate(pace)+"/day pace holds"+(S?" · ≈ "+aud0(spD*7)+" more spend":""),"lead");
-    const eom="2026-11-30", dE=grDays(grAdd(end,1),eom); if(dE>1&&dE!==7) t("≈ "+n0(Math.round(tot+pace*dE)),"Expected by "+dmy(eom).slice(0,5),dE+" more days at the same pace"+(S?" · ≈ "+aud0(spD*dE)+" more spend":""));
+    const eom=(()=>{const [y,m]=end.split("-").map(Number);return isoL(new Date(y,m,0))})(), dE=grDays(grAdd(end,1),eom); if(dE>1&&dE!==7) t("≈ "+n0(Math.round(tot+pace*dE)),"Expected by "+dmy(eom).slice(0,5),dE+" more days at the same pace"+(S?" · ≈ "+aud0(spD*dE)+" more spend":""));
     const c=compute(), r=c&&c.rows.find(x=>x.pc===PC);
     let note="";
     if(r&&pace>0){ if(r.need===0) t("Reached","Launch line","About "+n0(Math.round(r.exp))+" expected members of the "+n0(r.target)+" needed");
@@ -1451,7 +1455,7 @@ function renderGrowth(){
   })();
   // postcode table
   const tb=$("grTb");tb.innerHTML="";
-  [...new Set(GR_FOCUS.concat(GR_PREV))].map(p=>{const v=ph.map(x=>cnt(p,x.from,x.to));return {p,v,r:v.map((n,i)=>n/ph[i].len),all:cnt(p,"0000",end)}})
+  [...new Set(GR_FOCUS.concat(GR_PREV))].map(p=>{const v=ph.map(x=>cnt(p,x.from,x.to));return {p,v,r:v.slice(0,3).map((n,i)=>n/ph[i].len),all:cnt(p,"0000",end)}})
    .sort((a,b)=>b.v[2]-a.v[2]).forEach(o=>{const tr=document.createElement("tr");const ch=o.r[1]>0?Math.round((o.r[2]-o.r[1])/o.r[1]*100):null;
     tr.innerHTML='<td></td><td class="r"></td><td class="r"></td><td class="r"></td><td class="r"></td><td class="r"></td><td class="r"></td>';
     tr.children[0].textContent=o.p+(NAMES[o.p]?" "+NAMES[o.p]:"")+(GR_FOCUS.includes(o.p)?"":" (not in stage 3)");
@@ -1459,9 +1463,11 @@ function renderGrowth(){
     tr.children[6].textContent=ch==null?"—":(ch>0?"+":"")+ch+"%";if(ch>0)tr.children[6].className="r up";tb.appendChild(tr)});
   // campaigns
   const ct=$("grCt");ct.innerHTML="";
-  const camps=S?(S.camps||[]).filter(x=>x.code==="Advantage Plus"):[];
+  /* one row per postcode: the November and December 3029 campaigns are added together */
+  const cm={};(S?(S.camps||[]).filter(x=>x.code==="Advantage Plus"):[]).forEach(x=>{const p=(x.region.match(/\d{4}/)||[""])[0];const o=cm[p]||(cm[p]={p,spend:0,leads:0});o.spend+=x.spend;o.leads+=x.leads||0});
+  const camps=Object.values(cm);
   let cs=0,cl=0,cr=0;
-  camps.map(x=>({...x,p:(x.region.match(/\d{4}/)||[""])[0]})).sort((a,b)=>b.spend-a.spend).forEach(x=>{const reg=cnt(x.p,ph[2].from,ph[2].to);cs+=x.spend;cl+=x.leads||0;cr+=reg;
+  camps.sort((a,b)=>b.spend-a.spend).forEach(x=>{const reg=cnt(x.p,ph[2].from,end);cs+=x.spend;cl+=x.leads||0;cr+=reg;
     const tr=document.createElement("tr");tr.innerHTML='<td></td><td></td><td class="r"></td><td class="r"></td><td class="r"></td><td class="r"></td><td class="r"></td>';
     tr.children[0].textContent=x.p+(NAMES[x.p]?" "+NAMES[x.p]:"");tr.children[1].textContent=GR_ST[x.p]||"";tr.children[2].textContent=aud(x.spend);tr.children[3].textContent=x.leads||0;
     tr.children[4].textContent=x.leads?aud(x.spend/x.leads):"—";tr.children[5].textContent=reg;tr.children[6].textContent=reg?aud(x.spend/reg):"—";ct.appendChild(tr)});
@@ -1469,7 +1475,7 @@ function renderGrowth(){
     [aud(cs),cl,cl?aud(cs/cl):"—",cr,cr?aud(cs/cr):"—"].forEach((v,i)=>tr.children[i+2].firstChild.textContent=v);ct.appendChild(tr)}
   else ct.innerHTML='<tr><td colspan="7"><div class="empty">No campaign data yet.</div></td></tr>';
   const pcC=(S&&S.camps||[]).filter(x=>x.code==="High-Performing Postal Codes"), ps=pcC.reduce((a,x)=>a+x.spend,0), pl=pcC.reduce((a,x)=>a+(x.leads||0),0);
-  $("grCNote").textContent="Spend and leads are Meta's figures for each campaign up to the latest refresh, which can include part of today. Registrations in postcode count every registration from that postcode since "+dmy(ph[2].from)+", from any source, so a few may have come from other ads."
+  $("grCNote").textContent="Spend and leads are Meta's figures for each campaign up to the latest refresh, which can include part of today. Registrations in postcode count every registration from that postcode since "+dmy(ph[2].from)+", from any source, so a few may have come from other ads. "+GR_SOLO_PC+" includes both its November and December campaigns."
     +(pcC.length?" For comparison, the stage 2 test campaigns (A$44/day) spent "+aud(ps)+" for "+pl+" Meta leads, "+(pl?aud(ps/pl):"—")+" per lead.":"");
   // notes
   const st1=sp(ph[1].from,ph[1].to)/ph[1].len, st3=sp(ph[2].from,ph[2].to)/ph[2].len;
