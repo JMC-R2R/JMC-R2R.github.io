@@ -103,7 +103,9 @@
         if (error) throw error;
         const res = await fetch(su.signedUrl, { cache: 'no-store' });
         if (!res.ok) throw new Error('report ' + res.status);
-        const html = await res.text();
+        // The report's 1280px page sits in a flex box and shrank to the frame when the frame was narrower than 1280px,
+        // so pages reflowed and overlapped outside full screen (Jhen 07/12/2026). Keep it 1280px wide; it still scales to fit.
+        const html = (await res.text()).replace(/<\/head>/i, '<style>#deck,.deck{flex:none!important}</style></head>');
         if (!el.isConnected) return;
         const f = document.createElement('iframe');
         f.setAttribute('sandbox', 'allow-scripts allow-popups');
