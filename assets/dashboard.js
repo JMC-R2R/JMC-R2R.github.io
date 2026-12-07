@@ -3101,7 +3101,7 @@ function renderGate(msg){
 }
 
 async function loadMonthReview(){
-  try { await import('./month-review.js?v=20261207c'); MREV = await window.R2RMonthReview.list(CFG.slug, sb); }
+  try { await import('./month-review.js?v=20261207d'); MREV = await window.R2RMonthReview.list(CFG.slug, sb); }
   catch (e) { console.warn('month review', e && e.message); MREV = []; }
 }
 
