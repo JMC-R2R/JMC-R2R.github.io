@@ -702,7 +702,7 @@
   .cr-rules{margin:0;padding-left:18px;font-size:13.5px;line-height:1.7;color:var(--white)}
   .cr-foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,170px));gap:12px;margin-top:12px}
 </style>
-<script src="../assets/month-review.js?v=20261207"></script>
+<script src="../assets/month-review.js?v=20261207b"></script>
 </head>
 <body data-theme="search">
 <div id="neonFrame"></div>
@@ -1687,6 +1687,7 @@ function parseHash(){
 }
 
 function setPeriod(p){
+  if(p !== PERIOD) setTimeout(mrvShow, 0);
   if(typeof currentView === 'function' && currentView() === 'reels') setTimeout(loadReels, 0);
   if(p === PERIOD) return;
   PERIOD = p;
@@ -3184,8 +3185,17 @@ async function mrvLoad(){
     MRV_ROWS = await R2RMonthReview.list('manor-on-high', null, tok);
     if(!MRV_ROWS.length) return;
     $('tabMonth').style.display = '';
-    R2RMonthReview.mount($('mrvBox'), { slug:'manor-on-high', token:tok, rows:MRV_ROWS });
+    mrvShow();
   }catch(e){ console.warn('month review', e && e.message); }
+}
+/* Only the selected month's report shows; a month without one says it is unavailable. */
+const MRV_NODES = {};
+function mrvShow(){
+  if(!MRV_ROWS.length) return;
+  const m = String(PERIOD || '').slice(0, 7), tok = (SESSION && SESSION.access_token) || '';
+  if(!MRV_NODES[m]){ MRV_NODES[m] = document.createElement('div');
+    R2RMonthReview.show(MRV_NODES[m], { slug:'manor-on-high', token:tok, rows:MRV_ROWS, month:m }); }
+  $('mrvBox').replaceChildren(MRV_NODES[m]);
 }
 function showView(v){
   const mv = v === 'month' && MRV_ROWS.length > 0;

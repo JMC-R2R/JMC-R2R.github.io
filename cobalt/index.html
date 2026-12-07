@@ -714,7 +714,7 @@ html.embed .pinhint{bottom:calc(var(--embed-bottom,0px) + 20px)}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="../assets/month-review.js?v=20261207"></script>
+<script src="../assets/month-review.js?v=20261207b"></script>
 <script>
 const SB_URL="https://tjgrtrazyepvbcmmdhet.supabase.co";
 const SB_KEY="sb_publishable_FeX9cGqiIHCfAlWA_yTJ9g_u_TM48T8";
@@ -2378,9 +2378,18 @@ async function mrvMount(){
     ov.insertBefore(box,ov.firstChild);
     const more=document.createElement("div"); more.className="eyebrow"; more.style.cssText="margin-top:30px;padding-top:22px;border-top:1px solid var(--line,rgba(127,127,127,.25))"; more.textContent="More from this month";
     box.after(more);
-    R2RMonthReview.mount(box,{sb,rows});
+    MRV={box,rows}; mrvShow();
   }catch(e){console.warn("month review",e&&e.message);}
 }
+/* Only the selected month's report shows; a month without one says it is unavailable. */
+let MRV=null; const MRV_NODES={};
+function mrvShow(){
+  if(!MRV)return; const m=String(MONTH||"").slice(0,7);
+  if(!MRV_NODES[m]){MRV_NODES[m]=document.createElement("div");R2RMonthReview.show(MRV_NODES[m],{sb,rows:MRV.rows,month:m});}
+  MRV.box.replaceChildren(MRV_NODES[m]);
+}
+const mrvBaseSelect=selectMonth;
+selectMonth=function(key){mrvBaseSelect(key);mrvShow();};
 
 /* auth */
 async function checkSession(){
