@@ -1381,7 +1381,7 @@ const GR_PH=[
   {n:"Stage 1",t:"Melbourne-wide mapping",from:"2026-10-01",to:"2026-11-01",d:"Eight regions across Melbourne on equal budgets, to find where demand is."},
   {n:"Stage 2",t:"High-performing postcodes test",from:"2026-11-02",to:"2026-11-11",d:"Two campaigns at A$44/day on 3024, 3029, 3030, 3064 and 3977, with the regional campaigns still running."},
   {n:"Stage 3",t:"Focused postcode campaigns",from:"2026-11-12",to:"2026-11-23",d:"Budget moved to one campaign per postcode (3029, 3030, 3024, 3338, 3023), then narrowed to 3029 from 17/11. Ads paused 23/11."},
-  {n:"Stage 4",t:"3029 restart",from:"2026-12-07",to:null,d:"A new 3029 campaign (Advantage+, instant form), running from 07/12 after the ads were paused from 23/11."}];
+  {n:"Stage 4",t:"3029 restart",from:"2026-12-07",to:null,d:"A new 3029 campaign (Advantage+ and interest-based ad sets, instant form), running from 07/12 after the ads were paused from 23/11."}];
 function grDays(a,b){return Math.round((new Date(b+"T00:00:00")-new Date(a+"T00:00:00"))/864e5)+1}
 function grAdd(iso,n){const d=new Date(iso+"T00:00:00");d.setDate(d.getDate()+n);return isoL(d)}
 function grRate(x){return x>=10?x.toFixed(0):x.toFixed(1)}
@@ -1525,7 +1525,7 @@ function renderC3029(){
   const regEnd=end&&end>=GR_SOLO?end:null, rT=regEnd?regs(GR_SOLO,regEnd):0, rDays=regEnd?grDays(GR_SOLO,regEnd):0;
   /* reach, impressions and clicks: the 3029 campaign row whose spend matches the daily total since GR_SOLO */
   const row=(S.camps||[]).find(x=>(x.region||"").includes(PC)&&spT>0&&Math.abs(x.spend-spT)/spT<0.02);
-  $("c9Meta").textContent="Meta · Advantage+ audience · instant form · live from "+dmy(GR_SOLO)+" · spend to "+dmy(S.asOf)+(part?" (today so far)":"")+(regEnd?" · registrations to "+dmy(regEnd):"")+". Updates every morning.";
+  $("c9Meta").textContent="Meta · two ad sets, Advantage+ and interest-based · instant form · live from "+dmy(GR_SOLO)+" · spend to "+dmy(S.asOf)+(part?" (today so far)":"")+(regEnd?" · registrations to "+dmy(regEnd):"")+". Updates every morning.";
   $("c9Sum").innerHTML=days.length
     ?"Since "+dmy(GR_SOLO)+" this campaign has spent <strong>"+aud(spT)+"</strong> and Meta has recorded <strong>"+lT+" lead"+(lT===1?"":"s")+"</strong>"+(lT?", "+aud(spT/lT)+" each":"")+". "
       +(regEnd?"<strong>"+rT+" registration"+(rT===1?"":"s")+"</strong> from "+PC+" have reached this dashboard in the "+rDays+" full day"+(rDays===1?"":"s")+" since it started.":"Registrations from "+PC+" show here from the morning after its first full day.")
