@@ -52,6 +52,19 @@ let RAW = {}, V = {};
    underneath it, so the Overview tab itself steps aside. No report, no change. */
 let MREV = [], MRV_NODES = {};
 LABEL.month = 'Month review';
+/* Standard reporting dashboard (Jhen, 08/12/2026), switched on per client with
+   `"standardReview": true` in the shell config. There is no Overview tab at all: Month review
+   shows the report only, and the dashboard opens on it (or on the first service tab before the
+   first report). The few things only the Overview carried now sit on their own tab: the
+   all-keyword Maps share of voice and the not-in-the-pack note on Map Pack Grid, the no-reviews
+   note and the 6-month calls trend on GBP, and the clicks and sessions trend on SEO where the
+   full report view is off. Off by default, so every dashboard without the switch is unchanged. */
+const STD = () => !!CFG.standardReview;
+const homeTab = () => visible().find(m => !isAdm(m)) || 'overview';
+/* The last six months of a daily series, one total per month, for the month on month cards. */
+const momSeries = (rows, dateCol, key) => state.months.slice(-6).map(m => {
+  const r = (rows || []).filter(x => x[dateCol] && monthOf(x[dateCol]) === m);
+  return r.length ? sum(r, key) : null; });
 
 /* ---------------------------------------------------------------- helpers */
 const num = n => (n == null || Number.isNaN(n)) ? null : n;
@@ -299,7 +312,7 @@ function applyMonth(){
 /* `negatives` is part of the paid ads contract, so it shares paid_ads' switch. */
 const modOf = m => m === 'negatives' ? 'paid_ads' : m;
 const enabled = m => m === 'overview' || m === 'month' || m === 'review' || isAdm(m) || !!CFG.modules[modOf(m)]?.enabled;
-const visible = () => (MREV.length ? ['month'] : []).concat(ORDER.filter(m => (m === 'overview' && !MREV.length) || CFG.modules[modOf(m)]))
+const visible = () => (MREV.length ? ['month'] : []).concat(ORDER.filter(m => (m === 'overview' && !MREV.length && !STD()) || CFG.modules[modOf(m)]))
   .flatMap(m => m === 'paid_ads' && reviewOn() ? [m, 'review'] : [m]).concat(adminOn() ? ADMIN_ORDER : []);
 
 function kpi(label, value, foot){
@@ -641,6 +654,7 @@ function viewOverview(){
 }
 
 function viewMonth(){
+  if (STD()) return '<div id="mrvbox"></div>';
   return `<div id="mrvbox"></div><div class="mrv-more">${viewOverview()}</div>`;
 }
 
@@ -1551,6 +1565,10 @@ function viewSeo(){
         <span><i style="background:var(--ink3)"></i>Impressions</span></div></div>
     <div data-chart='${JSON.stringify({series:[
       {data:V.clicks, color:'var(--accent)'},{data:V.impressions, color:'var(--ink3)'}]})}'></div></div>`;
+  if (STD() && !RP() && V.seo.length)
+    out += `<p class="eyebrow" style="margin-top:26px">Month on month</p><div class="momgrid">
+      ${momCard('Clicks', a.clicks, p.clicks, momSeries(RAW.seo,'date','clicks'))}
+      ${momCard('Sessions', a.sessions, p.sessions, momSeries(RAW.seo,'date','sessions'))}</div>`;
   /* Brand searches (the business's own name) are excluded: ranking #1 for your own name
      says nothing about winning new customers. The client name decides what counts. */
   const brandRe = new RegExp(brandPattern(), 'i');
@@ -1581,6 +1599,21 @@ function viewSeo(){
   return out;
 }
 
+/* Standard dashboard only: what used to sit on the Overview for the map. */
+function stdMapSummary(tiles){
+  if (!STD() || !V.scans.length) return '';
+  const s = V.scans.filter(x => x.solv != null), found = sum(V.scans,'found_points'), total = sum(V.scans,'total_points');
+  const n = V.scans.length, kws = `${n} keyword${n > 1 ? 's' : ''}`;
+  let out = '';
+  if (tiles && s.length) out += `<p class="eyebrow">Across all keywords</p><div class="kpis">
+    ${kpi('Google Maps share of voice', pct1(s.reduce((t, x) => t + Number(x.solv), 0) / s.length),
+      `Share of map points ranking top 3, average of ${s.length} keyword${s.length > 1 ? 's' : ''}`)}
+    ${kpi('Points ranking', `${fmt(found)} / ${fmt(total)}`, `Across ${kws}`)}</div>`;
+  if (found === 0) out += callout('bad','Not yet visible in the map pack',
+    `Across ${fmt(total)} measured points and ${kws}, the profile does not appear in the top results anywhere. That is the honest starting line and the number this work moves first.`);
+  return out;
+}
+
 function viewMapGrid(){
   let out = head('Map Pack Grid', 'Where the profile ranks across the service area',
     'A grid of measurement points around the business. One ranking number hides the truth; the grid shows how far the profile’s pull actually reaches.');
@@ -1588,7 +1621,7 @@ function viewMapGrid(){
     return out + emptyState('No scan yet',
       'No map grid scan has been run for this month yet.');
   if (rpMapOn()){
-    out += `<div id="rpMap">${rpMapHtml()}</div>`;
+    out += stdMapSummary(true) + `<div id="rpMap">${rpMapHtml()}</div>`;
     const cmp = {}; (RAW.points || []).filter(p => V.scans.some(s => s.id === p.scan_id) && p.top_competitor).forEach(p => { cmp[p.top_competitor] = (cmp[p.top_competitor] || 0) + 1; });
     const crows = Object.entries(cmp).map(([name, n]) => ({ name, n }));
     if (crows.length) out += `<div class="card"><div class="cardhead"><div><h3>Who is #1 across the grid</h3><p class="sub">The business in first place at each measured point, across all keywords</p></div></div>${dataTable('mapcomp', [{ k:'name', label:'Business' }, { k:'n', label:'Points at #1', num:1, fmt:v => fmt(v) }], crows, { sort:{ k:'n', dir:-1 }, maxH:380 })}</div>`;
@@ -1612,6 +1645,7 @@ function viewMapGrid(){
     ${kpi('Best average', scans[0]?.avg_rank != null ? fmt(scans[0].avg_rank,1) : '—', scans[0]?.keyword || '')}
     ${kpi('Grid', scans[0] ? `${scans[0].grid_size}×${scans[0].grid_size}` : '—',
         scans[0] ? `${scans[0].spacing_km} km spacing · ${scans[0].centre_label || ''}` : '')}</div>`;
+  out += stdMapSummary(false);
 
   const vs = s => { const p = prevOf(s); if (!p) return '<span class="sub">New this month</span>';
     return [p.avg_rank != null && s.avg_rank != null ? stepChip(s.avg_rank, p.avg_rank, 'avg', { dp: 1, lowerIsBetter: true }).replace(' vs avg', ' avg') : '',
@@ -1716,8 +1750,12 @@ function viewGbp(){
   if (unreplied.length) notes.push(callout('warn', `${fmt(unreplied.length)} review${unreplied.length === 1 ? '' : 's'} without a reply`,
     `Google weighs owner replies, and the next customer reads them. The most recent unanswered one is from ${new Date(unreplied[0].created_at).toLocaleDateString('en-AU', { day:'2-digit', month:'2-digit', year:'numeric' })}.`));
   const low = newM.filter(r => r.rating && r.rating <= 3);
+  if (STD() && V.reviews && V.reviews.review_count === 0) notes.push(callout('warn','No Google reviews yet',
+    'Reviews are the strongest signal for map pack position and the fastest thing to move. Every completed job is an opportunity to ask.'));
   if (low.length) notes.push(callout('bad', 'Low rating this month', `${fmt(low.length)} review${low.length === 1 ? '' : 's'} of 3 stars or under came in. Reply publicly and promptly.`));
   out += notes.join('');
+  if (STD() && !noYet && g.length)
+    out += `<p class="eyebrow" style="margin-top:26px">Month on month</p><div class="momgrid">${momCard('Calls', sum(g,'calls'), sum(gp,'calls'), momSeries(RAW.gbp,'date','calls'))}</div>`;
 
   /* Views by where they happened */
   if (hasViews){
@@ -3034,7 +3072,7 @@ function renderShell(){
     state.role = state.view === 'client' ? 'viewer' : state.realRole;
     $$('.vsbtn').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.view === state.view)));
     document.documentElement.classList.toggle('clientview', state.view === 'client');
-    if (!visible().includes(state.tab)) state.tab = 'overview';
+    if (!visible().includes(state.tab)) state.tab = STD() ? homeTab() : 'overview';
     renderAll();
   }));
 
@@ -3124,6 +3162,7 @@ async function start(){
   const h = (location.hash || '').replace('#','');
   if (h && visible().includes(h) && enabled(h)) state.tab = h;
   else if (MREV.length) state.tab = 'month';
+  else if (STD()) state.tab = homeTab();
   /* The dashboard opens on the current month, but the newest report is last month's:
      the Month review lands on the newest report's month. */
   if (state.tab === 'month') { const last = String(MREV[0].period).slice(0, 7);
@@ -3801,7 +3840,7 @@ function stOnUp(){ if (ST && ST.paused){ ST.paused = false; ST.el.classList.remo
 stBind(document, true);
 /* The banner on the Overview tab. Clients see the story open by itself once per month; the team never does. */
 function storyHook(host){
-  if (state.tab !== 'overview' || isAdm(state.tab)) return;
+  if (state.tab !== (STD() ? homeTab() : 'overview') || isAdm(state.tab)) return;
   const m = storyMonth(); if (!m) return;
   const b = document.createElement('button'); b.type = 'button'; b.className = 'st-banner'; b.setAttribute('data-story-open', '1');
   b.style.setProperty('--acc', CFG.accent || '#17B4F0');
