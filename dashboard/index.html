@@ -1678,7 +1678,7 @@ async function rvFrame(r){
     const f=document.createElement('iframe');
     f.setAttribute('sandbox','allow-scripts allow-popups');
     f.setAttribute('allow','fullscreen; autoplay');
-    f.title=r.title; f.srcdoc=html;
+    f.title=r.title; f.srcdoc=rvWithEdits(html);
     box.innerHTML=''; box.appendChild(f); RV_WIN=f.contentWindow;
   }catch(e){ console.warn('monthly review',e&&e.message); box.innerHTML='<div class="rv-wait">This review could not be loaded. Refresh the page, or let Jose know.</div>'; }
 }
@@ -1849,6 +1849,170 @@ const fnBaseOverview=renderOverview;
 renderOverview=function(){ fnBaseOverview(); fnMount('sec-overview'); };
 const fnBaseAds=renderAds;
 renderAds=function(kind){ fnBaseAds(kind); if(kind==='meta'&&bought('meta')) fnMount('sec-meta'); };
+
+/* ---------- Partner edits (added 09/12/2026) ----------
+   Lets the Ready to Rank team and the client's partner logins (Savvas Studio) change two things without asking us:
+   1. The month's DM count on the Social tab, with a pencil on the DMs card (the same idea as the Manor dashboard).
+   2. The wording on the Monthly review deck: "Edit wording" inside the deck, click any text, type, click away to save.
+      The stored deck file is never changed. Edits are kept per text box in pa_review_edits and laid over the deck
+      when it loads, so clearing a box brings the original back. The PDF download stays as presented.
+   The buttons are hidden from the client, and the database refuses them too (pa_social_dms_set, pa_review_edit_save
+   use pa_feedback_allowed). Switched on per client in ED_SLUGS.
+   One existing line changed: rvFrame now passes the deck through rvWithEdits before showing it. */
+const ED_SLUGS=['steve-pallas-jewellery'];
+function edOn(){ return !!D&&ED_SLUGS.includes(D.slug)&&(D.viewer==='team'||D.viewer==='partner'); }
+(function(){ const s=document.createElement('style'); s.textContent=`
+.ed-pen{position:absolute;top:10px;right:10px;font-size:11px;font-weight:700;line-height:1;color:var(--ink2);background:var(--s2);border:1px solid var(--bd);border-radius:14px;padding:5px 9px;cursor:pointer}
+.ed-pen:hover{color:var(--ink)}
+.ed-form{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ed-form input{width:92px;background:var(--s2);border:1px solid var(--bd);color:var(--ink);border-radius:8px;padding:7px 9px;font-size:14px;font-weight:700}
+.ed-form button{border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;border:1px solid var(--bd);background:var(--s2);color:var(--ink2);cursor:pointer}
+.ed-form button.ok{background:var(--ink);color:var(--bg,#0B0B0C);border-color:var(--ink)}
+.ed-msg{flex-basis:100%;font-size:11.5px;color:var(--ink2);line-height:1.4}
+.rv-edits{margin-top:10px;font-size:12.5px;color:var(--ink2)}`; document.head.appendChild(s); })();
+
+/* 1. DMs pencil on the Social tab */
+const edBaseRenderSocial=renderSocial;
+renderSocial=function(){ edBaseRenderSocial(); edDms(); };
+function edDms(){
+  if(!edOn()||!SO||!SO_M) return;
+  const card=[...document.querySelectorAll('#sec-social .so-hero')].find(c=>{ const l=c.querySelector('.so-lbl'); return l&&l.textContent.trim()==='DMs'; });
+  if(!card||card.querySelector('.ed-pen')) return;
+  card.style.position='relative';
+  const b=document.createElement('button'); b.type='button'; b.className='ed-pen'; b.textContent='✎ Edit'; b.title='Edit the DM count for this month';
+  b.onclick=()=>edDmsForm(card); card.appendChild(b);
+}
+function edDmsForm(card){
+  if(card.querySelector('.ed-form')) return;
+  const cur=(SO.meta||[]).find(x=>monthOf(x.period_date)===SO_M);
+  const label=SO_MON[+SO_M.slice(5,7)-1]+' '+SO_M.slice(0,4);
+  const f=document.createElement('div'); f.className='ed-form';
+  f.innerHTML=`<input type="number" min="0" step="1" inputmode="numeric" placeholder="DMs" value="${cur&&cur.dms!=null?+cur.dms:''}"><button type="button" class="ok">Save</button><button type="button" class="no">Cancel</button><div class="ed-msg">Instagram and Facebook DMs for ${esc(label)}. Leave it blank to clear the figure.</div>`;
+  card.appendChild(f);
+  const inp=f.querySelector('input'), msg=f.querySelector('.ed-msg'); inp.focus();
+  f.querySelector('.no').onclick=()=>f.remove();
+  const save=async()=>{
+    const v=inp.value.trim(), n=v===''?null:Math.round(+v);
+    if(n!=null&&(!isFinite(n)||n<0||n>1000000)){ msg.textContent='Enter a whole number, 0 or more.'; return; }
+    msg.textContent='Saving…';
+    const {data,error}=await sb.rpc('pa_social_dms_set',{p_slug:D.slug,p_month:SO_M+'-01',p_dms:n});
+    if(error){ msg.textContent='That did not save. '+(error.message||''); return; }
+    if(Array.isArray(data)) SO.meta=data;
+    renderSocial();
+  };
+  f.querySelector('.ok').onclick=save;
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter') save(); if(e.key==='Escape') f.remove(); });
+}
+
+/* 2. Wording on the Monthly review deck.
+   rvEditAgent runs INSIDE the deck's sandboxed frame (it is added to the deck as text, so it must stand alone). */
+function rvEditAgent(){
+  var SEL='h1,h2,h3,p,li,td,th,.n,.l,.kick,.dl,.tag';
+  var map={},orig={},last={},on=false,can=false;
+  [].slice.call(document.querySelectorAll('section.slide')).forEach(function(s,si){
+    [].slice.call(s.querySelectorAll(SEL)).filter(function(el){
+      if(el.closest('.appr,.chrome,button,video')) return false;
+      if(el.querySelector(SEL)||el.querySelector('img,video,button,svg')) return false;
+      return el.textContent.trim().length>0;
+    }).forEach(function(el,i){ var k='s'+(si+1)+'-'+i; map[k]=el; orig[k]=el.innerHTML; last[k]=el.innerHTML; });
+  });
+  function clean(html){
+    var t=document.createElement('template'); t.innerHTML=String(html==null?'':html);
+    (function walk(n){ [].slice.call(n.childNodes).forEach(function(c){
+      if(c.nodeType===1){
+        if(!/^(B|I|BR|SPAN|SMALL|STRONG|EM|U)$/.test(c.tagName)){ n.replaceChild(document.createTextNode(c.textContent),c); return; }
+        [].slice.call(c.attributes).forEach(function(a){
+          if(a.name==='class') return;
+          if(a.name==='style'&&/^[\w\s\-:;.,%#()']*$/.test(a.value)&&!/url|expression|import/i.test(a.value)) return;
+          c.removeAttribute(a.name); });
+        walk(c);
+      } else if(c.nodeType!==3){ n.removeChild(c); }
+    }); })(t.content);
+    return t.innerHTML;
+  }
+  var st=document.createElement('style');
+  st.textContent='#ek-btn{position:fixed;left:14px;bottom:14px;z-index:99999;font:700 12px/1 Archivo,system-ui,sans-serif;color:#fff;background:#1c1c20;border:1px solid #3a3a40;border-radius:18px;padding:9px 13px;cursor:pointer}'
+    +'#ek-btn.on{background:#B4472B;border-color:#B4472B}'
+    +'#ek-tip{position:fixed;left:14px;bottom:52px;z-index:99999;font:400 12px/1.35 Archivo,system-ui,sans-serif;color:#ddd;background:#1c1c20;border:1px solid #3a3a40;border-radius:10px;padding:8px 11px;max-width:300px;display:none}'
+    +'body.ek-on #ek-tip{display:block}'
+    +'body.ek-on [data-ek]{outline:1px dashed rgba(255,255,255,.28);outline-offset:3px;cursor:text}'
+    +'body.ek-on [data-ek]:focus{outline:2px solid #E4572E}'
+    +'@media print{#ek-btn,#ek-tip{display:none!important}}';
+  document.head.appendChild(st);
+  var btn=null,tip=null;
+  function say(t){ if(tip) tip.textContent=t; }
+  function setOn(v){ on=v; document.body.classList.toggle('ek-on',on);
+    Object.keys(map).forEach(function(k){ var el=map[k]; if(on){ el.setAttribute('data-ek',k); el.setAttribute('contenteditable','true'); el.setAttribute('spellcheck','true'); } else { el.removeAttribute('contenteditable'); el.removeAttribute('data-ek'); } });
+    if(btn){ btn.classList.toggle('on',on); btn.textContent=on?'✓ Done editing':'✎ Edit wording'; }
+    if(on) say('Click any text and type. Click away to save. Clear a box to bring the original back.'); }
+  function ui(){
+    if(btn||!can) return;
+    btn=document.createElement('button'); btn.id='ek-btn'; btn.type='button'; btn.textContent='✎ Edit wording';
+    tip=document.createElement('div'); tip.id='ek-tip';
+    btn.addEventListener('click',function(e){ e.stopPropagation(); e.preventDefault(); if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); setOn(!on); });
+    document.body.appendChild(tip); document.body.appendChild(btn);
+  }
+  function inEd(t){ return on&&t&&t.closest&&t.closest('[data-ek]'); }
+  /* While typing, keep the deck's own click and arrow-key navigation out of the way. */
+  ['click','mousedown','mouseup','touchstart','touchend','keydown','keyup','keypress'].forEach(function(ev){
+    window.addEventListener(ev,function(e){
+      var t=/^key/.test(ev)?document.activeElement:e.target;
+      if(!inEd(t)) return;
+      e.stopPropagation();
+      if(ev==='keydown'){
+        if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); t.blur(); }
+        if(e.key==='Escape'){ e.preventDefault(); var k=t.getAttribute('data-ek'); t.innerHTML=last[k]; t.blur(); }
+      }
+    },true);
+  });
+  document.addEventListener('paste',function(e){ if(!inEd(e.target)) return; e.preventDefault();
+    var tx=(e.clipboardData||window.clipboardData).getData('text/plain'); document.execCommand('insertText',false,tx); },true);
+  document.addEventListener('focusout',function(e){
+    var el=e.target&&e.target.closest&&e.target.closest('[data-ek]'); if(!el) return;
+    var k=el.getAttribute('data-ek'), empty=el.textContent.trim()==='';
+    var h=empty?orig[k]:clean(el.innerHTML);
+    if(el.innerHTML!==h) el.innerHTML=h;
+    if(h===last[k]) return;
+    last[k]=h; say('Saving…');
+    parent.postMessage({type:'r2r-review-edit',key:k,html:(empty||h===orig[k])?null:h},'*');
+  },true);
+  window.addEventListener('message',function(e){
+    var m=e.data||{};
+    if(m.type==='r2r-review-edits'){
+      can=!!m.can_edit;
+      Object.keys(m.edits||{}).forEach(function(k){ if(map[k]){ var h=clean(m.edits[k]); map[k].innerHTML=h; last[k]=h; } });
+      ui();
+    }
+    if(m.type==='r2r-review-edit-saved'){ say(m.ok?'Saved. Everyone who opens this review now sees it.':'That did not save. '+(m.error||'Try again.')); }
+  });
+  parent.postMessage({type:'r2r-review-edit-ready'},'*');
+}
+function rvWithEdits(html){
+  const tag='<scr'+'ipt>('+rvEditAgent.toString()+')();</scr'+'ipt>';
+  const i=html.lastIndexOf('</body>');
+  return i<0?html+tag:html.slice(0,i)+tag+html.slice(i);
+}
+function rvEditNote(d){
+  const sec=$('sec-review'); if(!sec) return;
+  let el=$('rv-edits'); if(!el){ el=document.createElement('div'); el.id='rv-edits'; el.className='rv-edits'; sec.appendChild(el); }
+  const n=d&&d.count||0;
+  el.textContent=n?`Wording changed in ${n} place${n===1?'':'s'} since the meeting, last by ${d.last_by||'the team'} on ${new Date(d.last_at).toLocaleDateString('en-AU',{day:'2-digit',month:'2-digit'})}. The PDF download is the deck as presented.`:'';
+}
+window.addEventListener('message',async e=>{
+  const f=document.querySelector('#rv-frame iframe'); if(!f||e.source!==f.contentWindow) return;
+  const m=e.data||{}, r=rvCur(); if(!r) return;
+  if(m.type==='r2r-review-edit-ready'){
+    const {data,error}=await sb.rpc('pa_review_edits_list',{p_slug:D.slug,p_period:r.period});
+    if(error){ console.warn('review edits',error.message); return; }
+    f.contentWindow.postMessage({type:'r2r-review-edits',can_edit:!!(data&&data.can_edit)&&edOn(),edits:(data&&data.edits)||{}},'*');
+    rvEditNote(data);
+  }
+  if(m.type==='r2r-review-edit'&&/^s\d{1,3}-\d{1,4}$/.test(String(m.key||''))){
+    const {data,error}=await sb.rpc('pa_review_edit_save',{p_slug:D.slug,p_period:r.period,p_key:m.key,p_body:m.html==null?null:String(m.html).slice(0,4000)});
+    f.contentWindow.postMessage({type:'r2r-review-edit-saved',key:m.key,ok:!error,error:error?error.message:null},'*');
+    if(!error) rvEditNote(data);
+  }
+});
 </script>
 </body>
 </html>
