@@ -1618,7 +1618,7 @@ window.addEventListener('resize',()=>{ clearTimeout(window._pinsRz); window._pin
 let RV=null,RV_SLUG='',RV_SEL='',RV_SHOWN='',RV_LOADING=null,RV_WIN=null;
 const rvBaseRenderAll=renderAll;
 renderAll=function(){ rvBaseRenderAll(); rvMount(); };
-const RV_LABELS={ext:'Product strip under the ads',list:'Customer list for Meta'};
+const RV_LABELS={ext:'Product strip under the ads',list:'Customer list for Meta',web:'Website changes from the audit',orders:'Shopify orders for the sale period',msgr:'Replies to Messenger enquiries',checkin:'Weekly check-in'};
 function rvLabel(k){ if(RV_LABELS[k]) return RV_LABELS[k]; const m=/^h(\d+)$/.exec(k); return m?'Held image '+m[1]:k; }
 function rvCur(){ return (RV||[]).find(r=>r.period===RV_SEL)||(RV||[])[0]; }
 function rvState(r){ const s={}; Object.entries((r&&r.decisions)||{}).forEach(([k,v])=>{ if(v&&v.decision) s[k]=v.decision; }); return s; }
