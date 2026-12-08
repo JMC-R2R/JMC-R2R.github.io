@@ -579,6 +579,7 @@ table.gr td.up{color:var(--stc);font-weight:700}
 <div class="tabs"><div class="tabs-in">
   <div class="tablist" role="tablist" aria-label="Dashboard views">
     <button class="tab" role="tab" id="tb-overview" aria-controls="pn-overview" aria-selected="true" type="button">Overview</button>
+    <button class="tab" role="tab" id="tb-c3029" aria-controls="pn-c3029" aria-selected="false" type="button" tabindex="-1">3029 campaign</button>
     <button class="tab" role="tab" id="tb-growth" aria-controls="pn-growth" aria-selected="false" type="button" tabindex="-1">Postcode growth</button>
     <button class="tab" role="tab" id="tb-launch" aria-controls="pn-launch" aria-selected="false" type="button" tabindex="-1">Suburb launch</button>
     <button class="tab" role="tab" id="tb-ads" aria-controls="pn-ads" aria-selected="false" type="button" tabindex="-1">Ads &amp; creative</button>
@@ -614,6 +615,26 @@ table.gr td.up{color:var(--stc);font-weight:700}
     <div class="ov-card"><h3>What's working in the ads<button type="button" data-go="ads">Ads detail →</button></h3><div id="ovWin"></div></div>
     <div class="ov-card"><h3>Enquiries per day, last 14 days<button type="button" data-go="launch">Detail →</button></h3><div id="ovTrend"></div></div>
   </div>
+</section>
+</div>
+<div role="tabpanel" id="pn-c3029" aria-labelledby="tb-c3029" hidden>
+<section aria-labelledby="c9-h">
+  <div class="ov-top"><h2 id="c9-h">3029 campaign</h2></div>
+  <p class="ov-meta"><span id="c9Meta"></span></p>
+  <p class="gr-lede" id="c9Sum">Loading…</p>
+</section>
+<section aria-label="Campaign numbers" style="margin-top:20px">
+  <div class="kpis" id="c9K"><div class="empty">Loading…</div></div>
+  <div class="gap" id="c9Gap" hidden style="margin-top:16px"><div class="gk">Leads not reaching the dashboard yet</div><p id="c9GapT" style="margin:6px 0 0"></p></div>
+</section>
+<section aria-labelledby="c9d-h" style="margin-top:30px">
+  <div class="sec-head"><h2 id="c9d-h">Day by day</h2><p>Meta's figures for this campaign, plus registrations from 3029 that reached this dashboard.</p></div>
+  <div class="scroll"><table class="gr"><thead><tr><th>Date</th><th class="r">Spend</th><th class="r">Leads (Meta)</th><th class="r">Cost per lead</th><th class="r">Registrations in 3029</th></tr></thead><tbody id="c9Tb"></tbody></table></div>
+</section>
+<section aria-labelledby="c9c-h" style="margin-top:30px">
+  <div class="sec-head"><h2 id="c9c-h">Compared with 3029 in November</h2><p id="c9CLab"></p></div>
+  <div class="scroll"><table class="gr"><thead><tr><th></th><th class="r">This campaign</th><th class="r">November</th></tr></thead><tbody id="c9Cmp"></tbody></table></div>
+  <p class="note" id="c9Note" style="margin-top:12px"></p>
 </section>
 </div>
 <div role="tabpanel" id="pn-growth" aria-labelledby="tb-growth" hidden>
@@ -1487,10 +1508,64 @@ function renderGrowth(){
     "<strong>3064 Roxburgh Park and 3977 Cranbourne</strong> were in the stage 2 test but not in stage 3, which is why they slowed down."];
   $("grNotes").innerHTML=N.filter(Boolean).map(x=>"<li>"+x+"</li>").join("");
 }
+/* 3029 campaign tab. Since GR_SOLO this is the only live Meta campaign, so the account's daily
+   spend and leads from that date are this campaign's. Nothing here is hard-coded: every figure
+   comes from the spend and leads docs. */
+function renderC3029(){
+  const S=spendDoc, PC=GR_SOLO_PC, PN=PC+(NAMES[PC]?" "+NAMES[PC]:"");
+  $("c9-h").textContent=PN+" campaign";
+  if(!S){$("c9K").innerHTML='<div class="empty">No spend data loaded yet.</div>';return}
+  const part=S.partialToday?S.asOf:null;
+  const days=(S.days||[]).filter(x=>x.d>=GR_SOLO).sort((a,b)=>a.d<b.d?-1:1);
+  const full=days.filter(x=>x.d!==part);
+  const end=leadsDoc?grAdd(leadsDoc.asOf,-1):null;   /* last full day of registrations */
+  const regs=(a,b)=>leadsDoc?(leadsDoc.rows||[]).filter(r=>r.p===PC&&r.d>=a&&r.d<=b).length:0;
+  const sum=(a,k)=>a.reduce((t,x)=>t+(x[k]||0),0);
+  const spT=sum(days,"s"), lT=sum(days,"l"), nF=full.length, spF=sum(full,"s"), lF=sum(full,"l");
+  const regEnd=end&&end>=GR_SOLO?end:null, rT=regEnd?regs(GR_SOLO,regEnd):0, rDays=regEnd?grDays(GR_SOLO,regEnd):0;
+  /* reach, impressions and clicks: the 3029 campaign row whose spend matches the daily total since GR_SOLO */
+  const row=(S.camps||[]).find(x=>(x.region||"").includes(PC)&&spT>0&&Math.abs(x.spend-spT)/spT<0.02);
+  $("c9Meta").textContent="Meta · Advantage+ audience · instant form · live from "+dmy(GR_SOLO)+" · spend to "+dmy(S.asOf)+(part?" (today so far)":"")+(regEnd?" · registrations to "+dmy(regEnd):"")+". Updates every morning.";
+  $("c9Sum").innerHTML=days.length
+    ?"Since "+dmy(GR_SOLO)+" this campaign has spent <strong>"+aud(spT)+"</strong> and Meta has recorded <strong>"+lT+" lead"+(lT===1?"":"s")+"</strong>"+(lT?", "+aud(spT/lT)+" each":"")+". "
+      +(regEnd?"<strong>"+rT+" registration"+(rT===1?"":"s")+"</strong> from "+PC+" have reached this dashboard in the "+rDays+" full day"+(rDays===1?"":"s")+" since it started.":"Registrations from "+PC+" show here from the morning after its first full day.")
+    :"No spend recorded since "+dmy(GR_SOLO)+" yet.";
+  const K=$("c9K");K.innerHTML="";
+  const t=(v,l,sub,cls)=>{const d=document.createElement("div");d.className="kpi "+(cls||"");d.innerHTML='<div class="eyebrow"></div><div class="v num"></div><div class="s"></div>';d.children[0].textContent=l;d.children[1].textContent=v;d.children[2].textContent=sub;K.appendChild(d)};
+  t(aud0(spT),"Spend","Since "+dmy(GR_SOLO).slice(0,5)+(part?", including today so far":""),"lead");
+  t(String(lT),"Leads (Meta)","Instant form submissions Meta recorded","lead");
+  t(lT?aud(spT/lT):"—","Cost per lead (Meta)","Spend ÷ Meta leads");
+  if(nF) t(aud0(spF/nF)+" / day","Average spend",nF+" full day"+(nF===1?"":"s")+" · "+grRate(lF/nF)+" Meta leads a day");
+  t(regEnd?String(rT):"—","Registrations in "+PC,regEnd?"All sources, to "+dmy(regEnd).slice(0,5):"First full day shows tomorrow morning");
+  if(row){ t(n0(row.reach||0),"People reached",n0(row.impr||0)+" impressions"); t(n0(row.clicks||0),"Link clicks",row.impr?(row.clicks/row.impr*100).toFixed(2)+"% of impressions":""); }
+  /* Meta leads that should be registrations but aren't here yet */
+  const lReg=regEnd?sum(days.filter(x=>x.d<=regEnd),"l"):0, gap=lReg-rT;
+  $("c9Gap").hidden=!(regEnd&&gap>=3);
+  if(regEnd&&gap>=3) $("c9GapT").textContent="Meta recorded "+lReg+" leads from this campaign to "+dmy(regEnd).slice(0,5)+", but only "+rT+" registration"+(rT===1?"":"s")+" from "+PC+" reached this dashboard. The instant form's leads aren't arriving in GHL yet. Once the connection is fixed they'll be imported and the numbers here will catch up.";
+  // day by day
+  const tb=$("c9Tb");tb.innerHTML="";
+  days.forEach(x=>{const tr=document.createElement("tr");tr.innerHTML='<td></td><td class="r"></td><td class="r"></td><td class="r"></td><td class="r"></td>';
+    tr.children[0].textContent=dmy(x.d)+(x.d===part?" (so far)":"");tr.children[1].textContent=aud(x.s);tr.children[2].textContent=x.l||0;
+    tr.children[3].textContent=x.l?aud(x.s/x.l):"—";tr.children[4].textContent=regEnd&&x.d<=regEnd?regs(x.d,x.d):"—";tb.appendChild(tr)});
+  if(days.length){const tr=document.createElement("tr");tr.innerHTML='<td><strong>Total</strong></td><td class="r"><strong></strong></td><td class="r"><strong></strong></td><td class="r"><strong></strong></td><td class="r"><strong></strong></td>';
+    [aud(spT),lT,lT?aud(spT/lT):"—",regEnd?rT:"—"].forEach((v,i)=>tr.children[i+1].firstChild.textContent=v);tb.appendChild(tr)}
+  else tb.innerHTML='<tr><td colspan="5"><div class="empty">No days yet.</div></td></tr>';
+  // vs November (3029 alone), full days only
+  const [pA,pB]=GR_SOLO_PREV, pd=(S.days||[]).filter(x=>x.d>=pA&&x.d<=pB), pN=grDays(pA,pB), pS=sum(pd,"s"), pL=sum(pd,"l"), pR=regs(pA,pB);
+  $("c9CLab").textContent="November = "+dmy(pA)+" to "+dmy(pB)+", when "+PC+" was last the only campaign running. Full days only, so today is left out.";
+  const C=$("c9Cmp");C.innerHTML="";
+  const cr=(l,a,b)=>{const tr=document.createElement("tr");tr.innerHTML='<td></td><td class="r"></td><td class="r"></td>';tr.children[0].textContent=l;tr.children[1].textContent=a;tr.children[2].textContent=b;C.appendChild(tr)};
+  cr("Full days",String(nF),String(pN));
+  cr("Spend per day",nF?aud0(spF/nF):"—",aud0(pS/pN));
+  cr("Meta leads per day",nF?grRate(lF/nF):"—",grRate(pL/pN));
+  cr("Cost per Meta lead",lF?aud(spF/lF):"—",pL?aud(pS/pL):"—");
+  cr("Registrations in "+PC+" per day",regEnd?grRate(rT/rDays):"—",grRate(pR/pN));
+  $("c9Note").textContent="Spend is in AUD, ex GST. Leads (Meta) are instant form submissions as Meta counts them. Registrations count every sign-up from "+PC+" in GHL and the website form, duplicates removed, so a few may come from outside the ads."+(nF<7?" With "+nF+" full day"+(nF===1?"":"s")+" so far, read the daily rates as early signals until there's a full week.":"");
+}
 function isoL(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function progTxt(r){const m=Math.round(r.exp);return "about "+(m<1?"under 1":n0(m))+" expected member"+(m===1?"":"s")+" of the "+n0(r.target)+" needed"}
 function esc(x){return String(x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
-function showTab(id,focus){["overview","growth","launch","ads","social","next"].forEach(k=>{const on=k===id,b=$("tb-"+k);b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1;$("pn-"+k).hidden=!on;if(on&&focus)b.focus()});try{localStorage.setItem("stcTab",id)}catch(e){}}
+function showTab(id,focus){["overview","c3029","growth","launch","ads","social","next"].forEach(k=>{const on=k===id,b=$("tb-"+k);b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1;$("pn-"+k).hidden=!on;if(on&&focus)b.focus()});try{localStorage.setItem("stcTab",id)}catch(e){}}
 function render(){
   $("convOut").textContent=scen.conv+"%";
   const be=$("breakeven");
@@ -1507,6 +1582,7 @@ function render(){
   try{renderOverview()}catch(e){}
   try{renderNext()}catch(e){}
   try{renderGrowth()}catch(e){console.error(e)}
+  try{renderC3029()}catch(e){console.error(e)}
   try{renderAud()}catch(e){}
   $("asOf").textContent="Lead data as at "+fmtDate(asOf)+".";
   const total=(leadsDoc.rows||[]).length;
@@ -1606,12 +1682,12 @@ document.querySelectorAll("th[data-k]").forEach(th=>th.addEventListener("click",
 
 bindInputs(); render();
 document.querySelectorAll("#rng button,#socRng button").forEach(b=>b.addEventListener("click",()=>{ovR=b.dataset.r; try{localStorage.setItem("stcRange",ovR)}catch(e){} try{renderOverview()}catch(e){} try{renderSocial()}catch(e){}}));
-const TABS=["overview","growth","launch","ads","social","next"];
+const TABS=["overview","c3029","growth","launch","ads","social","next"];
 TABS.forEach(k=>$("tb-"+k).addEventListener("click",()=>showTab(k)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>{showTab(b.dataset.go);window.scrollTo({top:0,behavior:"smooth"})}));
 document.querySelector(".tablist").addEventListener("keydown",e=>{if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;e.preventDefault();const i=TABS.findIndex(k=>$("tb-"+k).getAttribute("aria-selected")==="true");showTab(TABS[(i+(e.key==="ArrowRight"?1:TABS.length-1))%TABS.length],true)});
 /* Always open on the overview: it is the page a busy owner should land on. */
-if(location.hash==="#growth")showTab("growth"); else if(location.hash==="#ads")showTab("ads"); else if(location.hash==="#launch")showTab("launch"); else if(location.hash==="#social")showTab("social"); else if(location.hash==="#next")showTab("next");
+if(location.hash==="#3029")showTab("c3029"); else if(location.hash==="#growth")showTab("growth"); else if(location.hash==="#ads")showTab("ads"); else if(location.hash==="#launch")showTab("launch"); else if(location.hash==="#social")showTab("social"); else if(location.hash==="#next")showTab("next");
 
 /* Data lives in Supabase behind RLS. The page never holds figures itself: every load goes
    through stc_launch_load(), which refuses any email not on STC's access list. */
@@ -1685,7 +1761,7 @@ async function boot(){
   db.doc("config/social").onSnapshot(s=>{ socialDoc=s.exists?s.data():null; try{renderSocial()}catch(e){console.error(e)} },()=>{});
   db.doc("config/thumbs").onSnapshot(s=>{ thumbsDoc=s.exists?s.data():null; try{renderCreative()}catch(e){} },()=>{});
   db.doc("config/audiences").onSnapshot(s=>{ audDoc=s.exists?s.data():null; try{renderAud()}catch(e){} },()=>{});
-  db.doc("config/spend").onSnapshot(s=>{ spendDoc=s.exists?s.data():null; try{renderGrowth()}catch(e){console.error(e)} if(!spendDoc){$("spK").innerHTML='<div class="empty">No spend data loaded yet.</div>';$("spChart").innerHTML='<div class="empty">No spend data loaded yet.</div>';} renderSpend(); renderDemo(); renderCreative(); renderFresh(); renderOverview(); });
+  db.doc("config/spend").onSnapshot(s=>{ spendDoc=s.exists?s.data():null; try{renderGrowth()}catch(e){console.error(e)} try{renderC3029()}catch(e){console.error(e)} if(!spendDoc){$("spK").innerHTML='<div class="empty">No spend data loaded yet.</div>';$("spChart").innerHTML='<div class="empty">No spend data loaded yet.</div>';} renderSpend(); renderDemo(); renderCreative(); renderFresh(); renderOverview(); });
   db.collection("postcodes").onSnapshot(qs=>{ const m={}; qs.docs.forEach(d=>{m[d.id]=d.data()}); pcs=m; render(); });
   /* Pick up the 7am refresh without a reload. */
   setInterval(()=>{ if(!document.hidden) db.load().catch(()=>setState("Lost connection. Reload the page.")); },10*60*1000);
