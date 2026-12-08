@@ -1080,10 +1080,24 @@
   <div class="seclabel">Summary</div>
   <div class="card" id="qSummary" style="line-height:1.65;font-size:14.5px;color:var(--white)">—</div>
 
+  <div class="seclabel">Melbourne CBD keywords · the focus</div>
+  <div class="card">
+    <div class="league" id="qCbdLeague" style="margin-bottom:14px"></div>
+    <div class="tblwrap"><table class="kw" id="qCbd"></table></div>
+    <div class="note" id="qCbdNote"></div>
+  </div>
+
+  <div class="seclabel">AI answers · who gets recommended for Melbourne wedding questions</div>
+  <div class="card">
+    <div class="league" id="qAiLeague" style="margin-bottom:14px"></div>
+    <div class="tblwrap"><table class="kw" id="qAiTbl"></table></div>
+    <div class="note" id="qAiNote"></div>
+  </div>
+
   <div class="seclabel">Scorecard · where Manor ranks across every channel</div>
   <div class="card"><div class="tblwrap"><table class="kw score" id="qScore"></table></div><div class="note" id="qScoreNote"></div></div>
 
-  <div class="seclabel">Where you stand · tracked wedding &amp; function keywords</div>
+  <div class="seclabel">Where you stand · Melbourne-wide and CBD keywords</div>
   <div class="card">
     <div class="league" id="qLeague"></div>
     <div class="note" id="qLeagueNote"></div>
@@ -1307,7 +1321,7 @@ const SUPA = {
    concluded nothing had shipped. Refresh now also asks whether a newer build
    exists and offers to load it.
    ============================================================ */
-const BUILD = '2026-11-04-1800';
+const BUILD = '2026-12-08-1800';
 
 async function newerBuildAvailable(){
   try{
@@ -2517,18 +2531,19 @@ async function loadSearch(){
     const [comps, vis, ranks, uni, gbp, gkw, seo] = await Promise.all([
       getJSON(SUPA.comps + '?select=*&active=is.true&order=sort_order'),
       getJSON(SUPA.vis   + '?select=*&order=period_date'),
-      getJSON(SUPA.ranks + '?select=*'),
+      getJSON(SUPA.ranks + '?select=*&or=(position.not.is.null,map_position.not.is.null)&limit=5000'),  // only rows that rank: unranked rows would push past the 1,000-row API cap and get silently dropped
       getJSON(SUPA.kwuni + '?select=*'),
       getJSON(SUPA.gbp   + '?select=*&order=period_date'),
       getJSON(SUPA.gbpkw + '?select=*&order=searches.desc'),
       getJSON(SUPA.seod  + '?select=*&order=period_date.desc&limit=500')
     ]);
     // Scorecard extras: never block the rest of the tab if they fail.
-    const [aiM, soc] = await Promise.all([
+    const [aiM, soc, aiB] = await Promise.all([
       getJSON(SUPA.url + '/rest/v1/manor_ai_mentions?select=*').catch(() => []),
-      getJSON(SUPA.url + '/rest/v1/manor_social_competitor_snapshots?select=*').catch(() => [])
+      getJSON(SUPA.url + '/rest/v1/manor_social_competitor_snapshots?select=*').catch(() => []),
+      getJSON(SUPA.url + '/rest/v1/manor_ai_benchmark?select=*').catch(() => [])
     ]);
-    renderSearch({comps, vis, ranks, uni, gbp, gbpkw: gkw, seo, aiM, soc});
+    renderSearch({comps, vis, ranks, uni, gbp, gbpkw: gkw, seo, aiM, soc, aiB});
     SEARCH_LOADED = true;
   }catch(e){
     $('qSummary').innerHTML = '⚠ Could not reach the live database — no search data is shown rather than stale or sample figures. ('+(e.message||e)+')';
@@ -2541,9 +2556,141 @@ async function loadSearch(){
    showed nothing at all, including figures that existed. Now each half fails on
    its own. */
 function renderSearch(D){
-  try{ renderScorecard(D); }catch(e){ console.warn('scorecard render failed', e); }
-  try{ renderCompetitors(D); }catch(e){ console.warn('competitor render failed', e); }
+  /* Benchmarking leaves out Epping and other local-suburb keywords (Jose, 08/12/2026):
+     Manor already knows it leads those, and they made up most of its headline
+     visibility. Everything on this tab is recomputed on the Melbourne-wide and CBD
+     keywords only, with the same formula the database uses. */
+  const B = Object.assign({}, D, {
+    ranks: D.ranks.filter(r => !LOCAL_KW.test(r.keyword)),
+    uni:   D.uni.filter(u => !LOCAL_KW.test(u.keyword))
+  });
+  B.vis = visFromRanks(B.ranks, B.uni, D.vis);
+  try{ renderScorecard(B); }catch(e){ console.warn('scorecard render failed', e); }
+  try{ renderCbd(B); }catch(e){ console.warn('CBD render failed', e); }
+  try{ renderAiBench(B); }catch(e){ console.warn('AI benchmark render failed', e); }
+  try{ renderCompetitors(B); }catch(e){ console.warn('competitor render failed', e); }
   try{ renderOwn(D);   }catch(e){ console.warn('own-performance render failed', e); }
+}
+
+const LOCAL_KW = /\bepping\b|northern suburbs|north melbourne|south east melbourne/i;
+const CBD_KW   = /\bcbd\b|melbourne city/i;
+const CTR_AT = p => p == null ? 0 : p===1?.284:p===2?.152:p===3?.109:p===4?.080:p===5?.061:p===6?.048:p===7?.039:p===8?.032:p===9?.028:p===10?.025:p<=20?.015:p<=30?.008:p<=50?.004:p<=100?.002:0;
+
+/* Rebuild manor_visibility_monthly rows from the keyword rows. Older months stored
+   only ranking rows, so the tracked keyword set comes from the keyword universe for
+   that month where it exists. Domains are the ones measured that month. */
+function visFromRanks(ranks, uni, visOrig, kwFilter){
+  const out = [];
+  const periods = [...new Set(visOrig.map(r => r.period_date))].sort();
+  periods.forEach(P => {
+    const domains = [...new Set(visOrig.filter(r => r.period_date === P).map(r => r.domain))];
+    const rl = ranks.filter(r => r.period_date === P && (!kwFilter || kwFilter.test(r.keyword)));
+    const vol = {};
+    uni.filter(u => u.period_date === P && (!kwFilter || kwFilter.test(u.keyword))).forEach(u => vol[u.keyword] = +u.volume || 0);
+    if(!Object.keys(vol).length) rl.forEach(r => { vol[r.keyword] = Math.max(vol[r.keyword]||0, +r.volume||0); });
+    const kws = Object.keys(vol), sumVol = kws.reduce((a,k) => a + vol[k], 0);
+    const rows = domains.map(d => {
+      const pos = {}; rl.filter(r => r.domain === d && r.position != null && +r.position > 0 && +r.position < 100).forEach(r => pos[r.keyword] = +r.position);
+      const val = kws.reduce((a,k) => a + vol[k]*CTR_AT(pos[k]), 0);
+      const ps = kws.map(k => pos[k]).filter(v => v != null);
+      const mp = rl.filter(r => r.domain === d && r.map_position != null && +r.map_position >= 1 && +r.map_position <= 3 && vol[r.keyword] != null).length;
+      return { period_date:P, domain:d, val, visibility: sumVol ? 100*val/(sumVol*.284) : 0,
+        avg_position: ps.length ? ps.reduce((a,b)=>a+b,0)/ps.length : null,
+        keywords_tracked: kws.length, keywords_ranked: ps.length,
+        top3: ps.filter(v=>v<=3).length, top10: ps.filter(v=>v<=10).length, top20: ps.filter(v=>v<=20).length, top50: ps.filter(v=>v<=50).length, map_top3: mp };
+    });
+    const all = rows.reduce((a,r) => a + r.val, 0);
+    rows.forEach(r => { r.share_of_voice = all ? 100*r.val/all : 0; out.push(r); });
+  });
+  return out;
+}
+
+/* CBD panel: visibility on the CBD keywords alone, then every CBD keyword with Manor's
+   position against every tracked venue that ranks for at least one of them. */
+function renderCbd(D){
+  const el = $('qCbd'); if(!el) return;
+  const nameOf = {}, colourOf = {}; D.comps.forEach(c => { nameOf[c.domain] = c.label; colourOf[c.domain] = c.colour; });
+  let periods = [...new Set(D.vis.map(r => r.period_date))].sort();
+  if(PERIOD) periods = periods.filter(p => p <= PERIOD);
+  const P = periods[periods.length-1], PP = periods[periods.length-2];
+  if(!P){ el.innerHTML = ''; $('qCbdLeague').innerHTML = ''; $('qCbdNote').textContent = 'No CBD ranking data for this month.'; return; }
+  const cv = visFromRanks(D.ranks, D.uni, D.vis, CBD_KW);
+  const cur = cv.filter(r => r.period_date === P).sort((a,b) => b.visibility - a.visibility);
+  const prev = cv.filter(r => r.period_date === PP);
+  const shown = cur.filter(r => r.keywords_ranked > 0 || r.domain === CLIENT_DOMAIN);
+  const maxV = Math.max(0.001, ...shown.map(r => r.visibility));
+  $('qCbdLeague').innerHTML = shown.map((r,i) => {
+    const me = r.domain === CLIENT_DOMAIN, p = prev.find(x => x.domain === r.domain);
+    const delta = p ? r.visibility - p.visibility : null;
+    const mv = delta == null || Math.abs(delta) < 0.005 ? '<span class="lmove flat">—</span>' : `<span class="lmove ${delta>0?'up':'down'}">${delta>0?'▲':'▼'} ${Math.abs(delta).toFixed(2)}</span>`;
+    return `<div class="lrow ${me?'me':''}"><div class="lpos">${i+1}</div>
+      <div class="lname">${esc(nameOf[r.domain]||r.domain)}<small>${r.keywords_ranked} of ${r.keywords_tracked} CBD keywords ranking</small></div>
+      <div><div class="ltrack"><div class="lfill" style="width:${Math.max(r.visibility/maxV*100, r.visibility>0?2:0)}%;background:${me?'linear-gradient(90deg,var(--manor-gold),#f5c400)':colourOf[r.domain]||'#666'}"></div></div></div>
+      <div class="lval">${r.visibility.toFixed(2)}%<em>${mv}</em></div></div>`;
+  }).join('');
+  const rl = D.ranks.filter(r => r.period_date === P && CBD_KW.test(r.keyword));
+  const uniK = D.uni.filter(u => u.period_date === P && CBD_KW.test(u.keyword)).map(u => u.keyword);
+  const kws = uniK.length ? [...new Set(uniK)] : [...new Set(rl.map(r => r.keyword))];
+  const volOf = {}; D.uni.filter(u => u.period_date === P).forEach(u => volOf[u.keyword] = +u.volume||0);
+  rl.forEach(r => { if(volOf[r.keyword] == null) volOf[r.keyword] = +r.volume||0; });
+  const posOf = (d,k) => { const r = rl.find(x => x.domain === d && x.keyword === k); return r && r.position != null && +r.position > 0 && +r.position < 100 ? +r.position : null; };
+  const rivals = D.comps.filter(c => c.domain !== CLIENT_DOMAIN && kws.some(k => posOf(c.domain,k) != null)).map(c => c.domain);
+  const badge = p => p==null ? '<span class="pos none">—</span>' : `<span class="pos ${p<=3?'p3':p<=10?'p10':p<=20?'p20':p<=50?'p50':''}">${p}</span>`;
+  kws.sort((a,b) => (volOf[b]||0)-(volOf[a]||0));
+  el.innerHTML = `<thead><tr><th>CBD keyword</th><th class="num">Searches / mo</th><th class="num">Manor</th>${rivals.map(d => `<th class="num">${esc(nameOf[d]||d)}</th>`).join('')}</tr></thead><tbody>`
+    + kws.map(k => `<tr><td>${esc(k)}</td><td class="num">${volOf[k]?num(volOf[k]):'—'}</td><td class="num">${badge(posOf(CLIENT_DOMAIN,k))}</td>${rivals.map(d => `<td class="num">${badge(posOf(d,k))}</td>`).join('')}</tr>`).join('')
+    + '</tbody>';
+  const me = cur.find(r => r.domain === CLIENT_DOMAIN), lead = cur[0];
+  const snap = (rl.find(r => r.snapshot_date) || {}).snapshot_date;
+  $('qCbdNote').innerHTML = (me && lead && lead.domain !== CLIENT_DOMAIN
+      ? `<b>On the ${me.keywords_tracked} Melbourne CBD keywords, ${esc(nameOf[lead.domain]||lead.domain)} leads with ${lead.visibility.toFixed(2)}% visibility; Manor is on ${me.visibility.toFixed(2)}% and ranks for ${me.keywords_ranked} of them.</b> `
+      : (me ? `<b>Manor leads the tracked venues on the ${me.keywords_tracked} Melbourne CBD keywords (${me.visibility.toFixed(2)}% visibility).</b> ` : ''))
+    + `Organic Google positions${snap ? ' as at ' + fmtAU(snap) : ''}, Melbourne searcher. “—” means not in the top 100. Visibility uses the same search-volume and click-through weighting as the panels below, on the CBD keywords only. Columns show only the venues that rank for at least one CBD keyword.`;
+}
+
+/* AI answers benchmark: one reading of ChatGPT, Google AI Mode and Google AI Overviews
+   on the Melbourne-wide and CBD venue questions (DataForSEO), counting which tracked
+   venues each answer names or links to. */
+function renderAiBench(D){
+  const el = $('qAiTbl'); if(!el) return;
+  const rows = (D.aiB || []);
+  if(!rows.length){ el.innerHTML = ''; $('qAiLeague').innerHTML = ''; $('qAiNote').textContent = 'No AI answer benchmark has been run yet.'; return; }
+  const nameOf = {}, colourOf = {}; D.comps.forEach(c => { nameOf[c.domain] = c.label; colourOf[c.domain] = c.colour; });
+  const S = rows.reduce((m,r) => r.snapshot_date > m ? r.snapshot_date : m, '');
+  const cur = rows.filter(r => r.snapshot_date === S && !LOCAL_KW.test(r.prompt));
+  const ans = cur.filter(r => r.answered);
+  const ENG = { chatgpt:'ChatGPT', google_ai_mode:'AI Mode', google_ai_overview:'AI Overviews' };
+  const hit = (r,d) => (r.venues_named||[]).includes(d) || (r.venues_cited||[]).includes(d);
+  const tally = D.comps.map(c => ({ d:c.domain, n: ans.filter(r => hit(r,c.domain)).length, l: ans.filter(r => (r.venues_cited||[]).includes(c.domain)).length }))
+    .sort((a,b) => b.n - a.n || b.l - a.l);
+  const maxN = Math.max(1, ...tally.map(t => t.n));
+  $('qAiLeague').innerHTML = tally.map(t => {
+    const me = t.d === CLIENT_DOMAIN;
+    return `<div class="lrow ${me?'me':''}"><div class="lpos">${1 + tally.filter(x => x.n > t.n).length}</div>
+      <div class="lname">${esc(nameOf[t.d]||t.d)}<small>linked to in ${t.l} answer${t.l===1?'':'s'}</small></div>
+      <div><div class="ltrack"><div class="lfill" style="width:${Math.max(t.n/maxN*100, t.n?2:0)}%;background:${me?'linear-gradient(90deg,var(--manor-gold),#f5c400)':colourOf[t.d]||'#666'}"></div></div></div>
+      <div class="lval">${t.n}<em>of ${ans.length}</em></div></div>`;
+  }).join('');
+  const prompts = [...new Set(cur.map(r => r.prompt))].sort((a,b) => {
+    const sa = (cur.find(r => r.prompt===a)||{}).segment === 'cbd' ? 0 : 1, sb = (cur.find(r => r.prompt===b)||{}).segment === 'cbd' ? 0 : 1;
+    return sa - sb || a.localeCompare(b); });
+  const cell = (p,e) => {
+    const r = cur.find(x => x.prompt === p && x.engine === e);
+    if(!r) return '<span class="pos none" title="No reading">—</span>';
+    if(!r.answered) return '<span class="aimark none">no AI answer</span>';
+    const vs = D.comps.map(c => c.domain).filter(d => hit(r,d));
+    if(!vs.length) return '<span class="muted" style="font-size:11.5px">other venues only</span>';
+    return vs.map(d => `<span class="vtag" style="--c:${d===CLIENT_DOMAIN?'var(--manor-gold)':colourOf[d]||'#666'}">${d===CLIENT_DOMAIN?'<b>Manor</b>':esc(nameOf[d]||d)}</span>`).join(' ');
+  };
+  el.innerHTML = `<thead><tr><th>Question asked</th><th>ChatGPT</th><th>Google AI Mode</th><th>Google AI Overviews</th></tr></thead><tbody>`
+    + prompts.map(p => `<tr><td>${esc(p)}${(cur.find(r=>r.prompt===p)||{}).segment==='cbd'?' <span class="mapbadge">CBD</span>':''}</td><td>${cell(p,'chatgpt')}</td><td>${cell(p,'google_ai_mode')}</td><td>${cell(p,'google_ai_overview')}</td></tr>`).join('')
+    + '</tbody>';
+  const src = {}; ans.forEach(r => (r.top_sources||[]).forEach(s => src[s] = (src[s]||0) + 1));
+  const dirs = Object.entries(src).filter(([s]) => /easyweddings|wezoree|weddinghero|weddingvenues\.com|realweddings|tagvenue|venues2events|venuecrew|ivorytribe/.test(s)).sort((a,b) => b[1]-a[1]).slice(0,6);
+  const meT = tally.find(t => t.d === CLIENT_DOMAIN) || {n:0}, top = tally[0];
+  $('qAiNote').innerHTML = `<b>${top && top.d !== CLIENT_DOMAIN ? `${esc(nameOf[top.d]||top.d)} is recommended in ${top.n} of ${ans.length} AI answers; Manor in ${meT.n}.` : `Manor is recommended in ${meT.n} of ${ans.length} AI answers, the most of any tracked venue.`}</b> `
+    + `${prompts.length} questions couples ask about Melbourne and CBD wedding venues, put to each AI from Australia on ${fmtAU(S)}. A venue counts when the answer names it or links to its website. AI answers vary from day to day, so read this as a snapshot.`
+    + (dirs.length ? ` The sites the AI answers lean on most are wedding directories: ${dirs.map(([s,n]) => `${esc(s)} (${n})`).join(', ')}.` : '');
 }
 
 /* Cross-channel scorecard: Manor's rank in the tracked set on every channel we measure,
@@ -2563,9 +2710,9 @@ function renderScorecard(D){
   const move = (a, b) => (a && b && a !== b) ? `<span class="chg ${a < b ? 'up' : 'down'}">${a < b ? '▲' : '▼'} ${Math.abs(b - a)} place${Math.abs(b-a)===1?'':'s'}</span>` : (a && b ? '<span class="chg flat">no change</span>' : '<span class="chg flat">—</span>');
   if(P){
     const r = rankOf(visNow, 'visibility'), q = PP ? rankOf(visPrev, 'visibility') : {};
-    rows.push(['Search visibility', `${(+r.me?.visibility||0).toFixed(2)}%`, r, r.top && nm(r.top.domain), move(r.rank, q.rank), `tracked keywords · ${monLabel(P)}`]);
+    rows.push(['Search visibility', `${(+r.me?.visibility||0).toFixed(2)}%`, r, r.top && nm(r.top.domain), move(r.rank, q.rank), `Melbourne-wide and CBD keywords · ${monLabel(P)}`]);
     const k = rankOf(visNow, 'keywords_ranked'), kq = PP ? rankOf(visPrev, 'keywords_ranked') : {};
-    rows.push(['Keywords ranking (top 100)', `${r.me?.keywords_ranked ?? '—'} of ${r.me?.keywords_tracked ?? '—'}`, k, k.top && nm(k.top.domain), move(k.rank, kq.rank), `tracked keywords · ${monLabel(P)}`]);
+    rows.push(['Keywords ranking (top 100)', `${r.me?.keywords_ranked ?? '—'} of ${r.me?.keywords_tracked ?? '—'}`, k, k.top && nm(k.top.domain), move(k.rank, kq.rank), `Melbourne-wide and CBD keywords · ${monLabel(P)}`]);
   }
   const aiDates = [...new Set((D.aiM||[]).map(r => r.snapshot_date))].sort();
   if(aiDates.length){
@@ -2646,7 +2793,7 @@ function renderCompetitors(D){
     const w = Math.max((+r.visibility/maxVis)*100, r.visibility>0?2:0);
     return `<div class="lrow ${isMe?'me':''}">
       <div class="lpos">${now}</div>
-      <div class="lname">${nameOf[r.domain]||r.domain}<small>${r.keywords_ranked} of ${r.keywords_tracked} keywords ranking${bestMap(r.domain)?' · map pack #'+bestMap(r.domain):''}</small></div>
+      <div class="lname">${nameOf[r.domain]||r.domain}<small>${r.keywords_ranked} of ${r.keywords_tracked} keywords ranking</small></div>
       <div><div class="ltrack"><div class="lfill" style="width:${w}%;background:${isMe?'linear-gradient(90deg,var(--manor-gold),#f5c400)':colourOf[r.domain]||'#666'}"></div></div></div>
       <div class="lval">${(+r.visibility).toFixed(2)}%<em>${mv}</em></div>
     </div>`;
@@ -2665,7 +2812,7 @@ function renderCompetitors(D){
       : (!monthEnd && snap
           ? `<b>Positions as at ${snapLbl}.</b> This is the last day in ${monLabel(P)} when the rank tracker checked every venue in full — later checks that month were incomplete, so they are not used. `
           : ''))
-    + `<b>Search visibility</b> weights every tracked keyword by its monthly search volume and by how many people click a result in that position — so ranking #3 on a busy term counts for far more than #40 on a quiet one. Read it as: of all the searching happening across these ${me?me.keywords_tracked:''} keywords, this is the share landing on each venue. Movement is versus ${PP?monLabel(PP):'the previous month'}.`;
+    + `<b>Search visibility</b> weights every tracked keyword by its monthly search volume and by how many people click a result in that position — so ranking #3 on a busy term counts for far more than #40 on a quiet one. Read it as: of all the searching happening across these ${me?me.keywords_tracked:''} keywords, this is the share landing on each venue. Epping and northern-suburbs keywords are left out, so this measures the Melbourne-wide and CBD searches where the growth is. Movement is versus ${PP?monLabel(PP):'the previous month'}.`;
 
   /* ---- visibility trend ---- */
   visTrend(D.vis, periods, nameOf, colourOf);
@@ -2751,10 +2898,9 @@ function renderCompetitors(D){
     const others = (SCORE_ROWS||[]).filter(r => !/^(Search visibility|Keywords ranking)/.test(r[0]) && r[2].rank).map(r => `${ord(r[2].rank)} of ${r[2].of} on ${esc(r[0].replace('Google AI answers citing the venue','Google AI answers'))}`);
     const list = a => a.length < 2 ? a.join('') : a.slice(0,-1).join(', ') + ' and ' + a[a.length-1];
     $('qSummary').innerHTML =
-      `Across the ${me.keywords_tracked} wedding and function keywords we track, <b>Manor on High ranks ${ord(myRank)} of ${cur.length}</b> venues on search visibility (${(+me.visibility).toFixed(2)}%)` +
+      `Across the ${me.keywords_tracked} Melbourne-wide and CBD wedding and function keywords we track, <b>Manor on High ranks ${ord(myRank)} of ${cur.length}</b> venues on search visibility (${(+me.visibility).toFixed(2)}%)` +
       (leader.domain !== CLIENT_DOMAIN ? `, behind ${esc(nameOf[leader.domain]||leader.domain)} on ${(+leader.visibility).toFixed(2)}%` : '') + `.${moved} ` +
       `You appear for <b>${me.keywords_ranked}</b> of those keywords, ${coverPhrase}, with <b>${page1} on page one</b> and <b>${page2} on page two</b>, which are the closest ranking gains. ` +
-      (bestMap(CLIENT_DOMAIN) ? `You hold #${bestMap(CLIENT_DOMAIN)} in the Google map pack on ${me.map_top3} tracked keyword${me.map_top3===1?'':'s'}. ` : '') +
       (closest ? `Head to head, ${esc(closest.name)} is the toughest rival (you lead on ${closest.ahead} keywords, they lead on ${closest.behind}), and you are furthest ahead of ${esc(weakest.name)} (${weakest.ahead} to ${weakest.behind}). ` : '') +
       (others.length ? `Across other channels, Manor ranks ${list(others)}.` : '');
   }
@@ -3067,7 +3213,7 @@ function renderAi(D){
 
   /* ---- prompt scorecard (latest snapshot) ---- */
   const PS = latestOf(D.prompts);
-  const pr = D.prompts.filter(r => r.snapshot_date === PS);
+  const pr = D.prompts.filter(r => r.snapshot_date === PS && !LOCAL_KW.test(r.prompt));
   const prompts = [...new Set(pr.map(r => r.prompt))];
   const cell = (p, e) => pr.find(r => r.prompt === p && r.engine === e);
   const won = e => pr.filter(r => r.engine === e && r.manor_mentioned).length;
