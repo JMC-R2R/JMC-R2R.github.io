@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Free Marketing Audit for Aussie Tradies | Ready to Rank</title>
-<meta name="description" content="Find out if Google Maps, ChatGPT and Google's AI recommend your trade business, and what's costing you jobs. Free audit, emailed to you as a PDF.">
+<meta name="description" content="Find out if Google Maps, ChatGPT and Google's AI recommend your business, and what's costing you customers. Free audit, emailed to you as a PDF.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -155,8 +155,8 @@
     <div class="wrap grid">
       <div>
         <div class="kicker">Free audit · emailed to you as a PDF</div>
-        <h1 style="margin-top:14px">Find out exactly why customers <span class="hl">aren't finding</span> your trade business.</h1>
-        <p class="sub">We check whether Google Maps, ChatGPT and Google's AI recommend you, or your competitors, and what on your website is costing you jobs. No call needed.</p>
+        <h1 style="margin-top:14px">Find out exactly why customers <span class="hl">aren't finding</span> your business.</h1>
+        <p class="sub">We check whether Google Maps, ChatGPT and Google's AI recommend you, or your competitors, and what on your website is costing you customers. No call needed.</p>
         <ul class="ticks">
           <li>Do ChatGPT and Google's AI recommend you when locals ask?</li>
           <li>Where you show on Google Maps against your top 3 competitors</li>
@@ -185,13 +185,14 @@
 
             <div class="row">
               <div>
-                <label for="trade">Trade</label>
+                <label for="trade">Type of business</label>
                 <select id="trade" name="trade" required>
                   <option value="">Choose…</option>
                   <option>Plumber</option><option>Electrician</option><option>HVAC / Air conditioning</option>
                   <option>Roofer</option><option>Builder</option><option>Handyman</option>
-                  <option>Locksmith</option><option>Landscaper</option><option>Cleaner</option><option>Other</option>
+                  <option>Locksmith</option><option>Landscaper</option><option>Cleaner</option><option value="Other">Other (tell us)</option>
                 </select>
+                <input id="trade_other" name="trade_other" maxlength="40" placeholder="e.g. winery, café, physio" style="display:none;margin-top:8px">
               </div>
               <div>
                 <label for="location">Main suburb / town</label>
@@ -390,6 +391,10 @@
   var q = new URLSearchParams(location.search);
   ['utm_source','utm_medium','utm_campaign'].forEach(function(k){ if(q.get(k)) f.elements[k].value = q.get(k); });
 
+  var tr=f.elements.trade, to=document.getElementById('trade_other');
+  function syncOther(){ var on = tr.value==='Other'; to.style.display = on ? 'block' : 'none'; to.required = on; }
+  tr.addEventListener('change', function(){ syncOther(); if(tr.value==='Other') to.focus(); }); syncOther();
+
   function showErr(m){ var e=document.getElementById('err'); e.textContent=m; e.style.display='block'; }
 
   f.addEventListener('submit', function(ev){
@@ -399,6 +404,8 @@
     if(d.company_url){ return; } // bot
     var req = ['business','website','trade','location','name','email','mobile'];
     for(var i=0;i<req.length;i++){ if(!d[req[i]]){ showErr('Please fill in every field.'); f.elements[req[i]].focus(); return; } }
+    if(d.trade==='Other' && (d.trade_other||'').length<3){ showErr('Please tell us what type of business you are, e.g. winery or café.'); to.focus(); return; }
+    if(d.trade!=='Other'){ delete d.trade_other; }
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)){ showErr('That email doesn’t look right.'); f.elements.email.focus(); return; }
     if(!/\./.test(d.website)){ showErr('Please enter your website address.'); f.elements.website.focus(); return; }
 
