@@ -646,16 +646,16 @@ function renderAccess() {
   const s = D.settings;
   for (const f of ["pilot_user_ids", "can_send_user_ids", "notify_user_ids"]) {
     const ids = s[f] || [];
-    const locked = f === "can_send_user_ids" && !OWNER;
+    const locked = f === "can_send_user_ids" && !(OWNER || D.me.can_manage_send);
     $("list_" + f).innerHTML = ids.length ? ids.map(id => `<span class="chip">${esc(nameOf(id))}${locked ? "" : `<button type="button" data-f="${f}" data-rm="${id}" aria-label="Remove ${esc(nameOf(id))}">&times;</button>`}</span>`).join("") : `<span class="hint" style="font-size:12.5px;color:var(--faint)">Nobody</span>`;
     const options = D.people.filter(p => !ids.includes(p.slack_user_id) && p.display_name !== "Aljim Bernal");
     $("add_" + f).innerHTML = locked ? "" : `<select class="in" id="sel_${f}"><option value="">Add a person&hellip;</option>${options.map(p => `<option value="${p.slack_user_id}">${esc(p.display_name)}</option>`).join("")}</select><button class="btn small" type="button" data-add="${f}">Add</button>`;
   }
-  $("sendLock").textContent = OWNER ? "" : "Jose only";
+  $("sendLock").textContent = (OWNER || D.me.can_manage_send) ? "" : "Jose and Jhen only";
   const req = D.requests || [];
   $("requests").innerHTML = req.length ? req.map(r => `<div class="rowc"><div class="main"><h4>${esc(nameOf(r.user_id))}</h4><p>&ldquo;${esc(r.question)}&rdquo;</p><div class="meta">Asked in ${esc(chanName(r.channel))} &middot; ${when(r.first_asked_at)}</div></div>
     <div class="acts"><button class="btn small" type="button" data-approve="${r.user_id}">Give access</button><button class="btn small ghost" type="button" data-dismiss="${r.user_id}">Dismiss</button></div></div>`).join("") : `<p class="hint">Nobody waiting.</p>`;
-  $("adminsLine").textContent = D.admins.map(a => nameOf(a.slack_user_id) + (a.role === "owner" ? " (owner: everything)" : " (admin: instructions, replies, models, access, routines, on/off)")).join(" · ") + ". Only Jose can change who sends client emails, the cap, the step-down point and email test mode.";
+  $("adminsLine").textContent = D.admins.map(a => nameOf(a.slack_user_id) + (a.role === "owner" ? " (owner: everything)" : " (admin: instructions, replies, models, access, routines, on/off" + (a.can_manage_send ? ", who sends client emails" : "") + ")")).join(" · ") + ". Only Jose and Jhen can change who sends client emails. Only Jose can change the cap, the step-down point and email test mode.";
 }
 
 function routineCard(r) {
