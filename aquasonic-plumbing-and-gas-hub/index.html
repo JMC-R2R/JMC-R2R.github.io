@@ -9546,5 +9546,224 @@ function wireProgress(el){
 
 boot();
 </script>
+<!-- Replace image (Jose + Armand, 17/12/2026). Hub admins only. A "Replace image" button on every card photo opens
+     the client's own folder in the CLIENTS shared drive; the chosen photo is copied to the hub library and put on the
+     card by the hub-image function, which also withdraws a client approval and logs the change for Undo.
+     Self-contained: it reads ME, ITEMS, CFG, sb, TABLIST, esc, badge and refreshMonth from the page and only decorates
+     .gp-img boxes after they render, so no card renderer had to change. -->
+<style>
+  .rimg-btn{position:absolute;bottom:8px;left:8px;z-index:4;border:0;border-radius:999px;padding:6px 11px;font:700 12px/1 inherit;
+    background:rgba(17,24,39,.82);color:#fff;cursor:pointer;opacity:0;transition:opacity .15s;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+  .gp-img:hover .rimg-btn,.rimg-btn:focus{opacity:1}
+  @media (hover:none){.rimg-btn{opacity:1}}
+  .rimg-ov{position:fixed;inset:0;z-index:9999;background:rgba(15,18,24,.62);display:flex;align-items:center;justify-content:center;padding:18px}
+  .rimg-box{background:#fff;color:#111827;border-radius:16px;width:min(980px,100%);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;
+    box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
+  .rimg-hd{padding:16px 20px 10px;border-bottom:1px solid #e5e7eb}
+  .rimg-hd h3{margin:0 0 4px;font-size:18px}.rimg-hd .sub{color:#6b7280;font-size:13px}
+  .rimg-warn{margin:10px 0 0;padding:9px 12px;border-radius:10px;font-size:13px;background:#fff7e6;border:1px solid #f5d08a;color:#7a4b00}
+  .rimg-x{float:right;border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:#6b7280}
+  .rimg-nav{padding:10px 20px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-bottom:1px solid #f1f5f9}
+  .rimg-crumb{border:0;background:none;color:var(--accent,#17B4F0);font-weight:700;cursor:pointer;padding:2px 0;font-size:13px}
+  .rimg-crumb[disabled]{color:#111827;cursor:default}
+  .rimg-sep{color:#9ca3af;font-size:13px}
+  .rimg-fold{border:1px solid #e5e7eb;background:#f8fafc;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+  .rimg-fold:hover{border-color:var(--accent,#17B4F0)}
+  .rimg-body{padding:14px 20px;overflow:auto;flex:1;min-height:200px}
+  .rimg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .rimg-tile{border:2px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer;background:#f1f5f9;padding:0;text-align:left}
+  .rimg-tile.sel{border-color:var(--accent,#17B4F0);box-shadow:0 0 0 3px rgba(23,180,240,.25)}
+  .rimg-tile .th{aspect-ratio:4/3;background:#e5e7eb center/cover no-repeat}
+  .rimg-tile .nm{font-size:11.5px;padding:5px 7px;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rimg-empty{color:#6b7280;font-size:14px;padding:20px 0}
+  .rimg-ft{padding:12px 20px;border-top:1px solid #e5e7eb;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .rimg-ft .sp{flex:1}
+  .rimg-ft button,.rimg-ft a{border:1px solid #d1d5db;background:#fff;border-radius:10px;padding:9px 14px;font:600 13px/1 inherit;cursor:pointer;color:#111827;text-decoration:none}
+  .rimg-ft .go{background:var(--accent-fill,#17B4F0);border-color:transparent;color:var(--on-accent,#fff)}
+  .rimg-ft button[disabled],.rimg-ft a.off{opacity:.45;pointer-events:none}
+  .rimg-msg{font-size:13px;color:#374151}
+  .rimg-msg.err{color:#b91c1c}
+</style>
+<script>
+(function(){
+  const FN = () => CFG.sbUrl + '/functions/v1/hub-image';
+  const on = () => typeof ME !== 'undefined' && ME && ME.kind === 'internal' && ME.admin === true
+    && !(typeof CLIENT_PREVIEW !== 'undefined' && CLIENT_PREVIEW);
+  async function call(body, raw){
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch(FN(), { method: 'POST', body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json', apikey: CFG.sbKey, Authorization: 'Bearer ' + (session ? session.access_token : '') } });
+    if (raw && r.ok) return r;
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw new Error(j.error || ('Something went wrong (' + r.status + ').'));
+    return j;
+  }
+  const kindOf = r => r.stream === 'gbp' || r.deliverable === 'gbp_post' ? 'gbp'
+    : (r.deliverable === 'linkedin_article' || r.stream === 'linkedin') ? 'linkedin' : 'page';
+  const WHAT = { gbp: 'the Google post photo', linkedin: 'the LinkedIn banner (made from the photo you pick)',
+    page: 'the card photo and the photo at the top of the article' };
+  function itemFor(box){
+    const id = box.getAttribute('data-pcimg') || ((box.closest('[data-id]') || {}).dataset || {}).id;
+    return id && typeof ITEMS !== 'undefined' ? ITEMS.find(x => x.id === id) : null;
+  }
+  function decorate(){
+    if (!on()) { document.querySelectorAll('.rimg-btn').forEach(b => b.remove()); return; }
+    document.querySelectorAll('.gp-img').forEach(box => {
+      if (box.querySelector(':scope > .rimg-btn')) return;
+      const r = itemFor(box); if (!r) return;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'rimg-btn'; b.textContent = 'Replace image'; b.dataset.rimg = r.id;
+      b.title = 'Pick a new photo from ' + (CLIENT_NAME || 'the client') + '’s Drive folder';
+      box.appendChild(b);
+    });
+  }
+  new MutationObserver(() => { clearTimeout(decorate.t); decorate.t = setTimeout(decorate, 60); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.rimg-btn');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const r = ITEMS.find(x => x.id === b.dataset.rimg); if (r) open(r);
+  }, true);
+
+  function repaint(r, fresh){
+    Object.assign(r, fresh || {});
+    const a = document.querySelector('.tab-panel.active');
+    const t = a && TABLIST.find(x => 'panel-' + cssId(x.key) === a.id);
+    if (t && typeof refreshMonth === 'function') refreshMonth(t);
+    if (typeof spRepaint === 'function' && CFG.socialPosts) try { spRepaint(); } catch (_) {}
+  }
+
+  let S = null;   // the open picker
+  function open(r){
+    const k = kindOf(r);
+    const warn = [];
+    if (r.approved) warn.push('<b>' + esc(CLIENT_NAME || 'The client') + ' has approved this.</b> Replacing the image sends it back to them for approval.');
+    if (['live', 'scheduled'].includes(r.client_status)) warn.push('This is already ' + (r.client_status === 'live' ? 'live' : 'scheduled')
+      + '. Only the hub copy changes here: update the ' + (k === 'gbp' ? 'Google post' : k === 'linkedin' ? 'LinkedIn article' : 'page on the website') + ' too.');
+    const ov = document.createElement('div');
+    ov.className = 'rimg-ov';
+    ov.innerHTML = '<div class="rimg-box" role="dialog" aria-modal="true">'
+      + '<div class="rimg-hd"><button class="rimg-x" type="button" aria-label="Close">&times;</button>'
+      + '<h3>Replace image</h3><div class="sub">' + esc(r.title) + ' &middot; changes ' + WHAT[k] + '</div>'
+      + warn.map(w => '<div class="rimg-warn">' + w + '</div>').join('') + '</div>'
+      + '<div class="rimg-nav"></div><div class="rimg-body"><div class="rimg-empty">Opening ' + esc(CLIENT_NAME || 'the client') + '’s Drive folder…</div></div>'
+      + '<div class="rimg-ft">'
+      + '<button type="button" data-act="upload">Upload from computer</button>'
+      + '<button type="button" data-act="undo" title="Put back the image from before the last change">Undo last change</button>'
+      + '<span class="rimg-msg"></span><span class="sp"></span>'
+      + '<a data-act="drive" class="off" target="_blank" rel="noopener">Open in Drive</a>'
+      + '<button type="button" data-act="copy" disabled>Copy link</button>'
+      + '<button type="button" data-act="use" class="go" disabled>Use this photo</button>'
+      + '<input type="file" accept="image/jpeg,image/png,image/webp" hidden></div></div>';
+    document.body.appendChild(ov);
+    S = { r, ov, sel: null, urls: [], gen: 0 };
+    const close = () => { S.urls.forEach(u => URL.revokeObjectURL(u)); ov.remove(); S = null; document.removeEventListener('keydown', esc_); };
+    const esc_ = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc_);
+    ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('.rimg-x')) close(); });
+    ov.querySelector('[data-act="use"]').onclick = () => apply({ file_id: S.sel });
+    ov.querySelector('[data-act="copy"]').onclick = copyLink;
+    ov.querySelector('[data-act="undo"]').onclick = undo;
+    ov.querySelector('[data-act="upload"]').onclick = () => ov.querySelector('input[type=file]').click();
+    ov.querySelector('input[type=file]').onchange = e => upload(e.target.files[0]);
+    S.close = close;
+    browse();
+  }
+  const msg = (t, err) => { if (!S) return; const m = S.ov.querySelector('.rimg-msg'); m.textContent = t || ''; m.className = 'rimg-msg' + (err ? ' err' : ''); };
+  const busy = on_ => S && S.ov.querySelectorAll('.rimg-ft button').forEach(b => { if (on_) { b.dataset.was = b.disabled ? '1' : ''; b.disabled = true; } else b.disabled = b.dataset.was === '1'; });
+  function select(id){
+    S.sel = id;
+    S.ov.querySelectorAll('.rimg-tile').forEach(t => t.classList.toggle('sel', t.dataset.id === id));
+    S.ov.querySelector('[data-act="use"]').disabled = !id;
+    S.ov.querySelector('[data-act="copy"]').disabled = !id;
+    const d = S.ov.querySelector('[data-act="drive"]');
+    d.classList.toggle('off', !id); if (id) d.href = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/view';
+  }
+  async function browse(folder){
+    const gen = ++S.gen, body = S.ov.querySelector('.rimg-body'), nav = S.ov.querySelector('.rimg-nav');
+    select(null);
+    try {
+      const j = await call({ action: 'browse', item_id: S.r.id, folder_id: folder || undefined });
+      if (!S || gen !== S.gen) return;
+      nav.innerHTML = j.trail.map((c, i) => (i ? '<span class="rimg-sep">/</span>' : '')
+          + '<button type="button" class="rimg-crumb" data-f="' + esc(c.id) + '"' + (i === j.trail.length - 1 ? ' disabled' : '') + '>' + esc(c.name) + '</button>').join('')
+        + (j.folders.length ? '<span class="sp" style="flex-basis:100%;height:0"></span>' + j.folders.map(f =>
+            '<button type="button" class="rimg-fold" data-f="' + esc(f.id) + '">&#128193; ' + esc(f.name) + '</button>').join('') : '');
+      nav.querySelectorAll('[data-f]').forEach(b => b.onclick = () => browse(b.dataset.f));
+      body.innerHTML = j.photos.length
+        ? '<div class="rimg-grid">' + j.photos.map(p => '<button type="button" class="rimg-tile" data-id="' + esc(p.id) + '" title="' + esc(p.name) + '">'
+            + '<div class="th"></div><div class="nm">' + esc(p.name) + '</div></button>').join('') + '</div>'
+        : '<div class="rimg-empty">No photos in this folder' + (j.folders.length ? '. Open one of the folders above.' : '.') + '</div>';
+      body.querySelectorAll('.rimg-tile').forEach(t => { t.onclick = () => select(t.dataset.id); t.ondblclick = () => { select(t.dataset.id); apply({ file_id: t.dataset.id }); }; });
+      thumbs([...body.querySelectorAll('.rimg-tile')], gen);
+    } catch (e) { if (S && gen === S.gen) body.innerHTML = '<div class="rimg-empty">' + esc(e.message) + '</div>'; }
+  }
+  async function thumbs(tiles, gen){
+    let i = 0;
+    const next = async () => {
+      while (S && gen === S.gen && i < tiles.length) {
+        const t = tiles[i++];
+        try {
+          const r = await call({ action: 'thumb', item_id: S.r.id, file_id: t.dataset.id, size: 320 }, true);
+          const u = URL.createObjectURL(await r.blob());
+          if (!S) { URL.revokeObjectURL(u); return; }
+          S.urls.push(u); t.querySelector('.th').style.backgroundImage = 'url("' + u + '")';
+        } catch (_) { t.querySelector('.th').textContent = ''; }
+      }
+    };
+    await Promise.all([next(), next(), next(), next(), next(), next()]);
+  }
+  async function copyLink(){
+    if (!S.sel) return;
+    busy(true); msg('Copying the photo to the hub…');
+    try {
+      const j = await call({ action: 'copy', item_id: S.r.id, file_id: S.sel });
+      await navigator.clipboard.writeText(j.url).catch(() => prompt('Copy this link', j.url));
+      msg('Link copied. It works for anyone, up to 1600px wide.');
+    } catch (e) { msg(e.message, true); }
+    busy(false);
+  }
+  async function apply(src){
+    if (!S || (!src.file_id && !src.library_path)) return;
+    const r = S.r;
+    if (r.approved && !confirm('The client has approved "' + r.title + '". Replace the image and send it back to them for approval?')) return;
+    busy(true); msg(kindOf(r) === 'page' || kindOf(r) === 'linkedin' ? 'Making the new image… (a few seconds)' : 'Saving…');
+    try {
+      const j = await call(Object.assign({ action: 'apply', item_id: r.id }, src));
+      S.close();
+      repaint(r, j.item);
+      badge(j.reapproval ? 'Image replaced. Sent back to the client for approval.' : 'Image replaced', 'ok');
+      if (j.notes && j.notes.length) setTimeout(() => alert(j.notes.join('\n')), 50);
+    } catch (e) { busy(false); msg(e.message, true); }
+  }
+  async function undo(){
+    const r = S.r;
+    if (!confirm('Put back the image "' + r.title + '" had before the last change?')) return;
+    busy(true); msg('Putting it back…');
+    try {
+      const j = await call({ action: 'undo', item_id: r.id });
+      S.close(); repaint(r, j.item);
+      badge(j.reapproval ? 'Old image back. The client still needs to approve it again.' : 'Old image back', 'ok');
+    } catch (e) { busy(false); msg(e.message, true); }
+  }
+  // A photo from the computer: shrunk to 1600px in the browser first, so the upload is small.
+  async function upload(file){
+    if (!file) return;
+    busy(true); msg('Uploading…');
+    try {
+      const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('That file could not be read as a photo.')); i.src = URL.createObjectURL(file); });
+      const s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const data = c.toDataURL('image/jpeg', 0.85);
+      const j = await call({ action: 'upload', item_id: S.r.id, name: file.name, data_b64: data });
+      busy(false);
+      await apply({ library_path: j.library_path });
+    } catch (e) { busy(false); msg(e.message, true); }
+  }
+})();
+</script>
+
 </body>
 </html>
