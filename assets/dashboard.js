@@ -1944,6 +1944,70 @@ function barList(rows, { label = r => r.label, value = r => r.cost, valueFmt = m
     <span class="bval tnum">${valueFmt(value(r))}${extra(r)}</span></div>`).join('')}</div>`;
 }
 
+/* ---------------------------------------------------------------- budget view (opt-in: CFG.budgetView)
+   Jose 30/11/2026: show the client where the budget is spending. md_paid_campaign_month is only
+   written by the full pull, so its spend goes stale between pulls. With the switch on, the Campaigns table takes
+   spend, clicks, shown and leads from md_paid_daily (refreshed every day, the same source as the Spend
+   box) and only borrows the descriptive fields (who, type, status, impression share) from campaign_month.
+   Off by default: every other dashboard renders exactly as before. */
+const isPmax = (c, t) => /performance max|p-?max/i.test(String(t || '') + ' ' + String(c || ''));
+function budgetCampRows(){
+  const by = {};
+  V.paid.forEach(r => { const k = r.campaign || 'Campaign';
+    const a = by[k] = by[k] || { campaign: k, cost: 0, clicks: 0, impressions: 0, conversions: 0 };
+    a.cost += Number(r.spend || 0); a.clicks += Number(r.clicks || 0); a.impressions += Number(r.impressions || 0); a.conversions += Number(r.leads || 0); });
+  return Object.values(by).map(a => {
+    const same = V.pcm.find(r => r.campaign === a.campaign) || {};
+    const any = RAW.pcm.filter(r => r.campaign === a.campaign).sort((x, y) => String(y.month).localeCompare(String(x.month)))[0] || {};
+    return { ...a, managed_by: same.managed_by || any.managed_by || (/^R2R\b/i.test(a.campaign) ? 'Ready to Rank' : null),
+      campaign_type: same.campaign_type || any.campaign_type || (isPmax(a.campaign) ? 'Performance Max' : /\bsearch\b/i.test(a.campaign) ? 'Search' : null),
+      status: same.status || any.status || null, search_is: same.search_is ?? null, budget_lost_is: same.budget_lost_is ?? null, rank_lost_is: same.rank_lost_is ?? null,
+      ctr: a.impressions ? a.clicks / a.impressions * 100 : null, cpc: a.clicks ? a.cost / a.clicks : null, cpl: a.conversions ? a.cost / a.conversions : null };
+  });
+}
+function budgetCampaignsCard(total){
+  const rows = budgetCampRows().map(r => ({ ...r, share: total ? r.cost / total : null }));
+  const bar = v => v == null ? '—' : `<span style="display:inline-flex;align-items:center;gap:8px;min-width:120px"><span style="flex:1;height:8px;border-radius:4px;background:var(--line,#e5e9f0);overflow:hidden"><i style="display:block;height:100%;width:${Math.max(0, Math.min(100, v * 100)).toFixed(1)}%;background:var(--accent)"></i></span>${fmt(v * 100)}%</span>`;
+  return `<div class="card"><div class="cardhead"><div><h3>Campaigns</h3>
+      <p class="sub">Who runs each campaign, what it cost and what it produced. Spend is updated every day</p></div></div>
+      ${dataTable('campaigns', [
+        { k:'campaign', label:'Campaign' }, { k:'managed_by', label:'Managed by' }, { k:'campaign_type', label:'Type' },
+        { k:'status', label:'Status' }, { k:'cost', label:'Spend', num:1, fmt:money2 }, { k:'share', label:'Share of budget', num:1, fmt:bar },
+        { k:'impressions', label:'Shown', num:1, fmt:v => fmt(v) },
+        { k:'clicks', label:'Clicks', num:1, fmt:v => fmt(v) }, { k:'ctr', label:'CTR', num:1, fmt:pct1 }, { k:'cpc', label:'Avg CPC', num:1, fmt:money2 },
+        { k:'conversions', label:'Leads', num:1, fmt:v => fmt(v, v % 1 ? 1 : 0) }, { k:'cpl', label:'Cost / lead', num:1, fmt:money2 },
+        { k:'search_is', label:'Impr. share', num:1, fmt:share }, { k:'budget_lost_is', label:'Lost: budget', num:1, fmt:share },
+        { k:'rank_lost_is', label:'Lost: rank', num:1, fmt:share }], rows, { sort:{ k:'cost', dir:-1 }, filter:false, maxH:400 })}</div>`;
+}
+/* Where each campaign's money went: the searches Google lists (md_paid_search_terms) and the rest.
+   For P-Max the rest is YouTube, Display, Gmail and Maps; for Search it is low-volume searches Google
+   keeps private. Google gives no split of that rest, so it is one bar, never estimated. */
+function budgetWhereCard(){
+  const rows = budgetCampRows().filter(r => r.cost > 0).sort((a, b) => b.cost - a.cost);
+  if (!rows.length) return '';
+  const max = Math.max(...rows.map(r => r.cost));
+  const C = { seen: 'var(--accent)', hidden: '#7fa3d1', pmax: '#e0a33a' };
+  let pmaxRest = 0, pmaxClicks = 0, pmaxLeads = 0;
+  const lines = rows.map(r => {
+    const seen = Math.min(r.cost, V.pst.filter(t => t.campaign === r.campaign).reduce((t, x) => t + Number(x.cost || 0), 0));
+    const rest = Math.max(0, r.cost - seen), pm = isPmax(r.campaign, r.campaign_type);
+    if (pm) { pmaxRest += rest; pmaxClicks += r.clicks - V.pst.filter(t => t.campaign === r.campaign).reduce((t, x) => t + Number(x.clicks || 0), 0); pmaxLeads += r.conversions; }
+    const seg = (v, c, label) => v > 0 ? `<span title="${esc(label)}: ${money2(v)}" style="width:${(v / r.cost * 100).toFixed(2)}%;background:${c};color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden">${v / r.cost >= 0.12 ? money2(v) : ''}</span>` : '';
+    return `<div style="display:grid;grid-template-columns:minmax(160px,220px) 1fr 110px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line,#e5e9f0)">
+      <div><b style="font-size:13px">${esc(r.campaign)}</b><div class="sub" style="margin:0">${fmt(r.clicks)} click${r.clicks === 1 ? '' : 's'} · ${fmt(r.conversions)} lead${r.conversions === 1 ? '' : 's'}</div></div>
+      <div style="display:flex;height:30px;border-radius:6px;overflow:hidden;width:${(r.cost / max * 100).toFixed(2)}%;min-width:40px">
+        ${seg(seen, C.seen, 'Google searches listed below')}${seg(rest, pm ? C.pmax : C.hidden, pm ? 'YouTube, Display, Gmail and Maps' : 'Searches Google keeps private')}</div>
+      <div style="text-align:right;font-weight:600">${money2(r.cost)}</div></div>`;
+  }).join('');
+  const anyPmax = rows.some(r => isPmax(r.campaign, r.campaign_type));
+  const note = anyPmax && pmaxRest > 0
+    ? `<p class="sub" style="margin:12px 0 0">P-Max is Google's all-in-one campaign. As well as Google search, it shows your ads on YouTube, Display websites, Gmail and Maps. In ${monthName(state.month)} about ${money2(pmaxRest)} of P-Max spend went there${pmaxClicks > 0 ? `, for ${fmt(pmaxClicks)} click${pmaxClicks === 1 ? '' : 's'}` : ''}. Google reports that part as one total, not search by search.</p>` : '';
+  return `<div class="card"><div class="cardhead"><div><h3>Where your budget went</h3>
+      <p class="sub">Each campaign's spend, split into the searches Google shows us and the part it doesn't</p></div>
+      <div class="legend"><span><i style="background:${C.seen}"></i>Google searches you can see below</span><span><i style="background:${C.hidden}"></i>Searches Google keeps private</span>${anyPmax ? `<span><i style="background:${C.pmax}"></i>YouTube, Display, Gmail and Maps</span>` : ''}</div></div>
+    ${lines}${note}</div>`;
+}
+
 function viewPaid(){
   let out = head('Paid Ads', 'Google Ads — every dollar, accounted for',
     'Exactly what was spent, what it bought, and what people typed into Google before they clicked. Every figure comes straight from the Google Ads account; nothing here is estimated.');
@@ -1984,7 +2048,7 @@ function viewPaid(){
     `${share(lostB)} of eligible searches were missed because the daily budget was used up. More budget is the only lever that recovers these — bids and ads will not.`));
   if (lostR != null && lostR > 0.3) notes.push(callout('warn', 'Ad rank is costing searches',
     `${share(lostR)} of eligible searches were missed on ad rank (bid × ad quality). This is what keyword, ad copy and landing page work improves.`));
-  const stCost = sum(V.pst, 'cost'), cmCost = sum(V.pcm, 'cost');
+  const stCost = sum(V.pst, 'cost'), cmCost = CFG.budgetView ? spend : sum(V.pcm, 'cost');
   if (cmCost && V.pst.length) notes.push(callout('good', 'What people searched',
     `${fmt(V.pst.length)} search terms are listed below, covering ${pct1(stCost / cmCost * 100)} of spend. Google withholds low-volume searches for privacy — the remaining spend went on searches Google does not disclose to any advertiser.`));
   out += notes.join('');
@@ -1999,7 +2063,8 @@ function viewPaid(){
       { data: days.map(d => sum(V.paid.filter(r => r.date === d), 'clicks')), color: 'var(--ink3)' }] })}'></div></div>`;
 
   /* Campaigns */
-  if (V.pcm.length){
+  if (CFG.budgetView && V.paid.length) out += budgetCampaignsCard(spend) + budgetWhereCard();
+  else if (V.pcm.length){
     const rows = V.pcm.map(r => ({ ...r, cost: Number(r.cost), conversions: Number(r.conversions),
       ctr: r.impressions ? r.clicks / r.impressions * 100 : null, cpc: r.clicks ? r.cost / r.clicks : null,
       cpl: Number(r.conversions) ? r.cost / r.conversions : null }));
@@ -2310,7 +2375,7 @@ async function toggleNeg(box){
       .insert({ client_id: RAW.client.id, kind, search_term: term, campaign: box.dataset.camp || null, ad_group: box.dataset.ag || null })
       .select().single();
     if (error){ box.checked = false; toast('Could not save: ' + error.message, 'bad'); }
-    else { RAW.neg.push(data); toast(`“${term}” added to the ${kind === 'location' ? 'excluded locations' : 'negative keywords'} list`); }
+    else { RAW.neg.push(data); toast(`“${term}” added to the ${kind === 'location' ? 'excluded locations' : 'negative keywords'} list${CFG.negAlert ? '. Your Ready to Rank team will be told' : ''}`); }
   } else if (!box.checked && have){
     const { error } = await sb.from('md_negative_requests').delete().eq('id', have.id);
     if (error){ box.checked = true; toast('Could not remove: ' + error.message, 'bad'); }
