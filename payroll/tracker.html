@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://tjgrtrazyepvbcmmdhet.supabase.co; connect-src 'self' https://tjgrtrazyepvbcmmdhet.supabase.co; frame-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>R2R Tracker - Ready to Rank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="trk">
+<div class="trkbar"><img src="assets/logo.png" alt="Ready to Rank"><b>R2R Tracker</b></div>
+
+<!-- not signed in -->
+<div id="vLogin" class="trkpane" hidden>
+  <h1>Sign in to track time</h1>
+  <p class="note" id="err">Sign in to Time &amp; Payroll first, then open the tracker.</p>
+  <a class="btn wide" href="login.html" target="_top">Sign in</a>
+</div>
+
+<!-- tracking notice, once per person -->
+<div id="vConsent" class="trkpane" hidden>
+  <h1>Before you start</h1>
+  <p class="small">Only while your timer is running, this tracker records:</p>
+  <ul class="small">
+    <li>your working time against the client and task you choose</li>
+    <li>a screenshot of the screen you share <b>every 10 minutes</b></li>
+    <li>how active the mouse and keyboard are in this window, as a percentage. What you type is never recorded</li>
+    <li>time with no activity, which you can keep or discard</li>
+  </ul>
+  <p class="small">You see your own records. Jose and the Operations Manager see everyone's, to approve time and run payroll. Other team members can't see yours. Nothing is recorded while the timer is stopped.</p>
+  <label class="row small check"><input type="checkbox" id="agree"> I have read this and agree to this tracking while my timer runs.</label>
+  <p class="err" id="cErr" role="alert"></p>
+  <div class="row" style="margin-top:12px"><button class="btn" id="agreeGo" disabled>Agree and continue</button><button class="btn ghost" id="agreeNo">Sign out</button></div>
+</div>
+
+<!-- tracker -->
+<div id="vTrack" class="trkpane" hidden>
+  <div class="row between" style="margin-bottom:6px"><span class="small">Signed in as <b id="me"></b></span><button class="btn ghost sm" id="out">Sign out</button></div>
+  <label class="f"><span>Client and task</span><input id="task" list="taskList" placeholder="Pick or type a client and task"><datalist id="taskList"></datalist></label>
+  <div class="clock big"><b id="clock">0:00:00</b><span id="state">Not running</span></div>
+  <button class="btn wide" id="go">Start</button>
+  <div id="prompt"></div>
+
+  <div class="trkcap">
+    <div class="row between"><b class="small">Screenshots</b><span class="small muted" id="next">Every 10 minutes</span></div>
+    <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="snap" disabled>Take one now</button></div>
+    <p class="note" id="capNote"></p>
+    <div id="last" class="trklast"></div>
+  </div>
+
+  <div class="trktoday"><b class="small">Today</b><div id="today" class="small log"></div></div>
+  <p class="note center backlink"><a href="index.html" target="tp">Open Time & Payroll</a></p>
+</div>
+
+<div id="toast" role="status"></div>
+<script src="shared.js"></script>
+<script src="config.js"></script>
+<script src="cloud.js"></script>
+<script src="boot.js"></script>
+<script src="tracker.js"></script>
+</body>
+</html>
