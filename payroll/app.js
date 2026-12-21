@@ -1569,6 +1569,86 @@
   // ---- side panel: one section at a time. Click a section to open it; Overview has a card for each section. ----
   var NAV = [['secOverview', 'Overview'], ['secAlloc', 'Client allocation'], ['secTeam', 'Team'], ['secFlags', 'Flags and timer'], ['secManual', 'Manual hours'], ['secOT', 'Overtime'], ['secLeave', 'Holidays and leave'], ['secSheet', 'Timesheet'], ['secShots', 'Screenshots'], ['secPay', 'Payroll and invoices']];
   if (!MANAGER) { NAV = NAV.filter(function (s) { return s[0] !== 'secPay'; }); $('#secPay').hidden = true; }
+  // ---- Staff and access (21/12/2026): approvers add team members and choose what each one can view ----
+  // A team member's hidden sections come from the database at sign-in (TP.HIDE, cloud.js); the database also holds back
+  // their screenshots when Screenshots is hidden. Overview is always shown; Payroll is approvers only.
+  var SEE = [['secAlloc', 'Client allocation'], ['secTeam', 'Team'], ['secFlags', 'Flags and timer'], ['secManual', 'Manual hours'], ['secOT', 'Overtime'], ['secLeave', 'Holidays and leave'], ['secSheet', 'Timesheet'], ['secShots', 'Screenshots']];
+  if (MANAGER) NAV.splice(NAV.length - 1, 0, ['secStaff', 'Staff and access']);
+  else {
+    $('#secStaff').remove();
+    NAV = NAV.filter(function (s) { if ((TP.HIDE || []).indexOf(s[0]) < 0) return true; var el = document.getElementById(s[0]); if (el) el.hidden = true; return false; });
+  }
+  var STF = null, STFEDIT = null;
+  var seeBoxes = function (hide) { return '<div class="seegrid">' + SEE.map(function (s) { return '<label><input type="checkbox" data-see="' + s[0] + '"' + (hide.indexOf(s[0]) < 0 ? ' checked' : '') + '> ' + s[1] + '</label>'; }).join('') + '</div>'; };
+  var hideFrom = function (box) { return [].filter.call(box.querySelectorAll('[data-see]'), function (c) { return !c.checked; }).map(function (c) { return c.dataset.see; }); };
+  var seeChips = function (p) { var h = (p && p.hide) || []; return '<div class="seechips">' + SEE.map(function (s) { var off = h.indexOf(s[0]) >= 0; return '<span' + (off ? ' class="off" title="Can\'t view"' : ' title="Can view"') + '>' + s[1] + '</span>'; }).join('') + '</div>'; };
+  var fmtStart = function (d) { return d ? new Date(d + 'T00:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : 'not set'; };
+  function loadStaff() {
+    if (!MANAGER) return;
+    if (!TP.cloud || !TP.cloud.on) { $('#stfList').innerHTML = '<p class="note">Staff and access works in the live app.</p>'; return; }
+    TP.cloud.rpc('tp_staff_list').then(function (r) { STF = r; drawStaff(); }, function (e) {
+      var setup = e.status === 404 || /tp_staff_list/.test(e.message);
+      $('#stfList').innerHTML = '<p class="err">' + esc(setup ? 'This section needs one database update from Jose (golive/staff-access.sql) before team members can be added here.' : e.message) + '</p>';
+      $('#stfGo').disabled = setup;
+    });
+  }
+  function drawStaff() {
+    var S = STF.staff || [], I = STF.invites || [];
+    $('#stfCount').textContent = S.filter(function (s) { return s.active; }).length + ' active' + (I.length ? ' · ' + I.length + ' not signed in yet' : '');
+    var rows = S.map(function (s) {
+      var locked = s.approver || s.name === ME.name;
+      if (STFEDIT === s.name && !locked) return '<tr class="stfedit" data-stf="' + esc(s.name) + '"><td><b>' + esc(s.name) + '</b></td><td colspan="4">' +
+        '<div class="grid2 tight"><label class="f"><span>Role</span><input data-k="title" maxlength="60" value="' + esc(s.title || '') + '"></label><label class="f"><span>Start date</span><input data-k="start" type="date" value="' + esc(s.start || '') + '"></label></div>' +
+        '<label class="row small check"><input type="checkbox" data-k="tracked"' + (s.tracked ? ' checked' : '') + '> Time is tracked with the R2R Tracker</label> ' +
+        '<label class="row small check"><input type="checkbox" data-k="active"' + (s.active ? ' checked' : '') + '> Can sign in (untick to stop their access; their records are kept)</label>' +
+        '<fieldset class="stfsee"><legend>What they can view</legend>' + seeBoxes((s.perms && s.perms.hide) || []) + '</fieldset>' +
+        '<div class="row"><button class="btn sm" data-act="save">Save</button><button class="btn ghost sm" data-act="cancel">Cancel</button><span class="err" data-k="err" role="alert"></span></div></td></tr>';
+      var st = !s.active ? '<span class="pill p-no">Access stopped</span>' : s.tracked && !s.consent ? '<span class="pill p-held">Not yet accepted the tracking notice</span>' : '<span class="pill p-ok">Active</span>';
+      return '<tr><td><b>' + esc(s.name) + '</b><div class="small muted">' + esc(s.title || '') + '</div></td><td>' + (s.approver ? 'Approver' : 'Team member') + '<div class="small muted">Started ' + esc(fmtStart(s.start)) + '</div></td><td>' + (s.tracked ? 'Tracked' : 'Not tracked') + '</td><td>' + st + '</td><td>' +
+        (s.approver ? '<span class="small muted">Everything, including pay and approvals</span>' : seeChips(s.perms)) + '</td><td>' +
+        (locked ? '<span class="small muted">' + (s.approver ? 'Set by Jose' : 'Your own record') + '</span>' : '<button class="btn ghost sm" data-act="edit" data-stf="' + esc(s.name) + '">Edit</button>') + '</td></tr>';
+    }).join('');
+    var inv = I.map(function (i) {
+      return '<tr><td><b>' + esc(i.name) + '</b><div class="small muted">' + esc(i.title || '') + '</div></td><td>' + esc(i.email) + '<div class="small muted">Starts ' + esc(fmtStart(i.start)) + '</div></td><td>' + (i.tracked ? 'Tracked' : 'Not tracked') + '</td><td><span class="pill p-held">Added by ' + esc(i.by) + ', not signed in yet</span></td><td>' + seeChips(i.perms) +
+        '</td><td><button class="btn ghost sm" data-act="uncancel" data-email="' + esc(i.email) + '">Cancel</button></td></tr>';
+    }).join('');
+    $('#stfList').innerHTML = '<div class="scroll"><table class="t"><thead><tr><th>Name</th><th>Role</th><th>Time</th><th>Status</th><th>Can view</th><th></th></tr></thead><tbody>' + rows + inv + '</tbody></table></div>' +
+      '<p class="note">Every team member sees Overview, and only their own records in each section. Changes apply the next time they open Time and Payroll. Hiding Screenshots also stops the database sending them their screenshots; the tracker still takes them for Jose and the Operations Manager.</p>';
+  }
+  if (MANAGER) {
+    $('#stfSee').innerHTML = seeBoxes([]);
+    $('#stfList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-act]'); if (!b) return;
+      var act = b.dataset.act;
+      if (act === 'edit') { STFEDIT = b.dataset.stf; drawStaff(); return; }
+      if (act === 'cancel') { STFEDIT = null; drawStaff(); return; }
+      if (act === 'uncancel') {
+        var em = b.dataset.email;
+        TP.ask('Cancel adding ' + em + '? They won\'t be able to sign in.', 'Cancel it', function () { TP.cloud.rpc('tp_invite_cancel', { p_email: em }).then(function () { toast('Cancelled'); loadStaff(); }, function (er) { toast(er.message); }); });
+        return;
+      }
+      if (act === 'save') {
+        var tr = b.closest('tr'), q = function (k) { return tr.querySelector('[data-k="' + k + '"]'); }, name = tr.dataset.stf;
+        b.disabled = true;
+        TP.cloud.rpc('tp_staff_set', { p_name: name, p_title: q('title').value.trim(), p_tracked: q('tracked').checked, p_active: q('active').checked, p_start: q('start').value || null, p_perms: { hide: hideFrom(tr) } })
+          .then(function () { STFEDIT = null; toast('Saved ' + name + '\'s access'); loadStaff(); }, function (er) { b.disabled = false; q('err').textContent = er.message; });
+      }
+    });
+    $('#stfForm').onsubmit = function (e) {
+      e.preventDefault(); var err = $('#stfErr'), go = $('#stfGo'); err.textContent = '';
+      var name = $('#stfName').value.trim(), email = $('#stfEmail').value.trim().toLowerCase();
+      if (!/^[A-Za-z]{2,30}$/.test(name)) { err.textContent = 'Use their first name, letters only.'; $('#stfName').focus(); return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { err.textContent = 'Enter their work email.'; $('#stfEmail').focus(); return; }
+      go.disabled = true;
+      TP.cloud.rpc('tp_staff_invite', { p_email: email, p_name: name, p_title: $('#stfTitle').value.trim(), p_tracked: $('#stfTracked').checked, p_start: $('#stfStart').value || null, p_perms: { hide: hideFrom($('#stfSee')) } })
+        .then(function () {
+          return TP.cloud.invite(email).then(function () { toast(name + ' added. They can sign in with ' + email + ' now.'); }, function (er) {
+            err.textContent = name + ' is added, but their sign-in account could not be made automatically (' + er.message + '). Ask Jose to add ' + email + ' under Authentication, Users, in the database; then they can sign in.';
+          });
+        })
+        .then(function () { go.disabled = false; $('#stfForm').reset(); $('#stfTracked').checked = true; $('#stfSee').innerHTML = seeBoxes([]); loadStaff(); }, function (er) { go.disabled = false; err.textContent = er.message; });
+    };
+  }
   var CUR = store.get('view', 'secOverview'); if (!NAV.some(function (s) { return s[0] === CUR; })) CUR = 'secOverview';
   function renderNav(flags, man, ot, unpaid, lvw, otw) {
     var badge = { secFlags: flags ? [flags, 'warn', flags + ' waiting'] : null, secManual: man ? [man, 'warn', man + ' waiting for approval'] : null,
@@ -1590,6 +1670,7 @@
     secLeave: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M9 15.5l2 2 4-4"/>',
     secSheet: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M9 9v11"/>',
     secShots: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    secStaff: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.5 0 2.9.4 4 1.3"/><path d="M18 12.5l3 1.3v2.6c0 2.1-1.3 3.7-3 4.4-1.7-.7-3-2.3-3-4.4v-2.6z"/>',
     secPay: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v5M18 9.5v5"/>'
   };
   // each section heading gets its icon in a soft R2R-blue chip (the first heading of every card in that section)
@@ -1608,6 +1689,7 @@
     CUR = id; store.set('view', id);
     NAV.forEach(function (s) { var el = document.getElementById(s[0]); if (el) el.hidden = s[0] !== id; });
     if (id === 'secOverview') renderDash();
+    if (id === 'secStaff') loadStaff();
     [].forEach.call(document.querySelectorAll('#sideLinks a'), function (a) { var on = a.dataset.go === id; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     scrollTo(0, 0);
   }

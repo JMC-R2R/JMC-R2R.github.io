@@ -198,6 +198,21 @@
   <div id="prShots"></div>
 </section>
 
+<section class="card" id="secStaff" hidden>
+  <div class="row between"><h2 style="margin:0">Staff and access</h2><span class="small muted" id="stfCount"></span></div>
+  <p class="note" style="margin-top:-4px">Add a team member and choose what they can view. They sign in with a code sent to the email you add here. Each person only ever sees their <b>own</b> hours, requests and screenshots; pay and rates stay with <b>Jose</b> and the <b>Operations Manager</b>. Approvers are set by Jose.</p>
+  <form id="stfForm" class="manform stfform" autocomplete="off">
+    <label class="f"><span>First name (how they appear)</span><input id="stfName" maxlength="30" placeholder="Letters only"></label>
+    <label class="f"><span>Work email</span><input id="stfEmail" type="email" maxlength="120"></label>
+    <label class="f"><span>Start date</span><input id="stfStart" type="date"></label>
+    <label class="f"><span>Role</span><input id="stfTitle" maxlength="60" placeholder="For example: Content writer"></label>
+    <label class="f check row stfchk"><input type="checkbox" id="stfTracked" checked> Time is tracked with the R2R Tracker (screenshots and activity)</label>
+    <fieldset class="wide stfsee"><legend>What they can view</legend><div id="stfSee"></div></fieldset>
+    <div class="wide row"><button class="btn" type="submit" id="stfGo">Add team member</button><span class="err" id="stfErr" role="alert"></span></div>
+  </form>
+  <div id="stfList"><p class="note">Loading the staff list…</p></div>
+</section>
+
 <section class="card" id="secPay">
   <div class="row between"><div><h2 style="margin:0" id="payTitle">Payroll run</h2><p class="note" id="payPeriod" style="margin:2px 0 0"></p></div>
     <div class="row" id="mgrOnly">

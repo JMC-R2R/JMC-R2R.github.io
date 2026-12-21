@@ -114,7 +114,7 @@
   TP.start = function (ready, opts) {
     opts = opts || {};
     if (!TP.cloud.connected()) { if (opts.signedOut) opts.signedOut(); else location.replace('login.html'); return; }
-    TP.cloud.rpc('tp_boot').then(function (b) {
+    TP.claim().then(function () { return TP.cloud.rpc('tp_boot'); }).then(function (b) {
       if (b.needConsent) { if (opts.consent) opts.consent(b); else consent(b, function () { location.reload(); }); return; }
       TP.hydrate(b); var m = $('#bootMsg'); if (m) m.remove(); document.body.classList.remove('booting');
       ready(b);

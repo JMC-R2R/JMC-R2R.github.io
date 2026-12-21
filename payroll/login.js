@@ -27,7 +27,7 @@
     var code = $('#code').value.replace(/\D/g, '');
     if (code.length < 6 || code.length > 8) { $('#err').textContent = 'Enter the code from the email (6 to 8 digits).'; $('#code').focus(); return; }
     go.disabled = true; go.textContent = 'Signing in…';
-    TP.cloud.verify(email, code).then(function () { return TP.cloud.rpc('tp_boot'); }).then(function () { location.replace('index.html'); }, function (er) {
+    TP.cloud.verify(email, code).then(function () { return TP.claim(); }).then(function () { return TP.cloud.rpc('tp_boot'); }).then(function () { location.replace('index.html'); }, function (er) {
       go.disabled = false; go.textContent = 'Sign in';
       if (/staff list/.test(er.message)) { TP.cloud.drop(); reset(); $('#err').textContent = 'That email is not on the Time and Payroll staff list. Ask Jose or Chris to add you.'; return; }
       $('#err').textContent = /expired|invalid/i.test(er.message) ? 'That code did not work. It may have been used up or timed out. Ask for a new code and type it in without pressing the button in the email.' : er.message;

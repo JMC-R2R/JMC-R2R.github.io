@@ -76,6 +76,7 @@
   // ---- timer ----
   function start() {
     tm = { start: Date.now(), last: Date.now(), idleMs: 0, prompt: false, kept: 0, drop: 0, shots: 0, missed: 0, task: $('#task').value.trim() || 'No task' };
+    newSeg(tm.start);
     store.set('trk_now', { who: me.name, task: tm.task, start: tm.start }); // so Time & Payroll can ask "are you still working on ...?"
     buckets = {}; winStart = Date.now(); tm.nextAt = Date.now() + EVERY;
     $('#go').textContent = 'Stop'; $('#go').classList.add('stop'); $('#state').textContent = 'Running'; $('#task').disabled = true; $('#snap').disabled = false;
@@ -90,20 +91,32 @@
     $('#next').textContent = 'Next screenshot in ' + dur(Math.max(0, tm.nextAt - now)).replace(/^0:/, '');
     if (!tm.prompt && now - tm.last > IDLE_MS) idlePrompt();
     if (now >= tm.nextAt) snap();
+    if (!tm.prompt && now - tm.seg >= SEG_MS) saveSeg(now, true); // hourly: Jose and the Operations Manager see the time while the timer runs
   }
+  // ---- saved in blocks: each block is its own time entry (the database keeps entries once and never overlapping) ----
+  var SEG_MS = 60 * 60 * 1000;
+  function newSeg(at) { tm.seg = at; tm.segIdleMs = 0; tm.segDrop = 0; tm.segKept = 0; tm.segShots = tm.shots; }
+  function saveSeg(end, more) {
+    var mins = Math.max(0, Math.round((end - tm.seg - tm.segIdleMs) / 60e3 * 10) / 10);
+    var e = { id: 'w' + tm.seg, who: me.name, task: tm.task, start: tm.seg, end: end, ymd: TP.melYmd(tm.seg), minutes: mins, idle: tm.segDrop, kept: tm.segKept, shots: tm.shots - tm.segShots, source: 'tracker' };
+    TP.addLog(e); today.push(e);
+    if (more) { newSeg(end); drawToday(); TP.cloud.idle().then(function () { $('#state').textContent = 'Running · ' + mins + ' min saved at ' + TP.melHm(end); }); }
+    return mins;
+  }
+  function idleOff(from, now) { tm.idleMs += now - from; tm.segIdleMs += now - Math.max(from, tm.seg); } // idle that began before this block counts only from the block's start
   function idlePrompt() {
     tm.prompt = true; var from = tm.last, mins = Math.max(1, Math.round((Date.now() - from) / 60e3));
     $('#state').textContent = 'Idle';
     $('#prompt').innerHTML = '<div class="idlebox"><b>No activity since ' + TP.melHm(from) + ' (' + mins + ' min)</b><p class="small">Were you working away from the computer, for example on a call?</p><div class="row"><button class="btn ghost sm" id="keep">Keep the time</button><button class="btn ghost sm" id="drop">Discard idle time</button></div></div>';
-    $('#keep').onclick = function () { var m = Math.max(1, Math.round((Date.now() - from) / 60e3)); tm.prompt = false; tm.last = Date.now(); tm.kept += m; $('#prompt').innerHTML = ''; $('#state').textContent = 'Running · idle time kept (your approver will review it)'; };
-    $('#drop').onclick = function () { var m = Math.max(1, Math.round((Date.now() - from) / 60e3)); tm.idleMs += Date.now() - from; tm.prompt = false; tm.last = Date.now(); tm.drop += m; $('#prompt').innerHTML = ''; $('#state').textContent = 'Running · ' + m + ' idle minutes discarded'; };
+    $('#keep').onclick = function () { var m = Math.max(1, Math.round((Date.now() - from) / 60e3)); tm.prompt = false; tm.last = Date.now(); tm.kept += m; tm.segKept += m; $('#prompt').innerHTML = ''; $('#state').textContent = 'Running · idle time kept (your approver will review it)'; };
+    $('#drop').onclick = function () { var m = Math.max(1, Math.round((Date.now() - from) / 60e3)); idleOff(from, Date.now()); tm.prompt = false; tm.last = Date.now(); tm.drop += m; tm.segDrop += m; $('#prompt').innerHTML = ''; $('#state').textContent = 'Running · ' + m + ' idle minutes discarded'; };
   }
   function stop() {
     clearInterval(timer); stopStream();
-    if (tm.prompt) tm.idleMs += Date.now() - tm.last; // stopped while away and unanswered: that time is not counted
-    var end = Date.now(), mins = Math.max(0, Math.round((end - tm.start - tm.idleMs) / 60e3 * 10) / 10);
-    var e = { id: 'w' + tm.start, who: me.name, task: tm.task, start: tm.start, end: end, ymd: TP.melYmd(tm.start), minutes: mins, idle: tm.drop, kept: tm.kept, shots: tm.shots, source: 'tracker' };
-    TP.addLog(e); today.push(e);
+    var end = Date.now();
+    if (tm.prompt) idleOff(tm.last, end); // stopped while away and unanswered: that time is not counted
+    var mins = Math.max(0, Math.round((end - tm.start - tm.idleMs) / 60e3 * 10) / 10); // the whole run, for the message
+    saveSeg(end, false); // the last block
     tm = null; store.del('trk_now');
     $('#go').textContent = 'Start'; $('#go').classList.remove('stop'); $('#state').textContent = 'Stopped · saving ' + mins + ' min…'; $('#task').disabled = false; $('#prompt').innerHTML = '';
     $('#snap').disabled = true; $('#next').textContent = 'Every 10 minutes';
