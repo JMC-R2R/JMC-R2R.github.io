@@ -9546,7 +9546,10 @@ function wireProgress(el){
 
 boot();
 </script>
-<!-- Replace image (Jose + Armand, 17/12/2026). Hub admins only. A "Replace image" button on every card photo opens
+<!-- Replace image (Jose + Armand, 17/12/2026). Hub admins, and since 21/12/2026 the client's own signed-in users
+     (Jose): a client sees only their photo folder and can upload from their computer or phone; their change keeps
+     their approval and marks their own Not approved note resolved, then waits for them to click Approve.
+     Originally hub admins only. A "Replace image" button on every card photo opens
      the client's own folder in the CLIENTS shared drive; the chosen photo is copied to the hub library and put on the
      card by the hub-image function, which also withdraws a client approval and logs the change for Undo.
      Self-contained: it reads ME, ITEMS, CFG, sb, TABLIST, esc, badge and refreshMonth from the page and only decorates
@@ -9587,8 +9590,10 @@ boot();
 <script>
 (function(){
   const FN = () => CFG.sbUrl + '/functions/v1/hub-image';
-  const on = () => typeof ME !== 'undefined' && ME && ME.kind === 'internal' && ME.admin === true
-    && !(typeof CLIENT_PREVIEW !== 'undefined' && CLIENT_PREVIEW);
+  const preview = () => typeof CLIENT_PREVIEW !== 'undefined' && CLIENT_PREVIEW;
+  const isClient = () => typeof ME !== 'undefined' && ME && ME.kind === 'client' && !!ME.id && !preview();
+  const on = () => typeof ME !== 'undefined' && ME && !preview()
+    && ((ME.kind === 'internal' && ME.admin === true) || isClient());
   async function call(body, raw){
     const { data: { session } } = await sb.auth.getSession();
     const r = await fetch(FN(), { method: 'POST', body: JSON.stringify(body),
@@ -9613,7 +9618,7 @@ boot();
       const r = itemFor(box); if (!r) return;
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'rimg-btn'; b.textContent = 'Replace image'; b.dataset.rimg = r.id;
-      b.title = 'Pick a new photo from ' + (CLIENT_NAME || 'the client') + '’s Drive folder';
+      b.title = isClient() ? 'Pick a different photo for this, or upload your own' : 'Pick a new photo from ' + (CLIENT_NAME || 'the client') + '’s Drive folder';
       box.appendChild(b);
     });
   }
@@ -9638,8 +9643,12 @@ boot();
   function open(r){
     const k = kindOf(r);
     const warn = [];
-    if (r.approved) warn.push('<b>' + esc(CLIENT_NAME || 'The client') + ' has approved this.</b> Replacing the image sends it back to them for approval.');
-    if (['live', 'scheduled'].includes(r.client_status)) warn.push('This is already ' + (r.client_status === 'live' ? 'live' : 'scheduled')
+    const cl = isClient();
+    if (cl) {
+      if (r.not_approved) warn.push('Picking a new photo marks your <b>Not approved</b> note as done. Then check the post and click Approve when you\'re happy.');
+      if (['live', 'scheduled'].includes(r.client_status)) warn.push('This is already ' + (r.client_status === 'live' ? 'live' : 'scheduled') + '. We\'ll be told, so we can update it there too.');
+    } else if (r.approved) warn.push('<b>' + esc(CLIENT_NAME || 'The client') + ' has approved this.</b> Replacing the image sends it back to them for approval.');
+    if (!cl && ['live', 'scheduled'].includes(r.client_status)) warn.push('This is already ' + (r.client_status === 'live' ? 'live' : 'scheduled')
       + '. Only the hub copy changes here: update the ' + (k === 'gbp' ? 'Google post' : k === 'linkedin' ? 'LinkedIn article' : 'page on the website') + ' too.');
     const ov = document.createElement('div');
     ov.className = 'rimg-ov';
@@ -9647,13 +9656,13 @@ boot();
       + '<div class="rimg-hd"><button class="rimg-x" type="button" aria-label="Close">&times;</button>'
       + '<h3>Replace image</h3><div class="sub">' + esc(r.title) + ' &middot; changes ' + WHAT[k] + '</div>'
       + warn.map(w => '<div class="rimg-warn">' + w + '</div>').join('') + '</div>'
-      + '<div class="rimg-nav"></div><div class="rimg-body"><div class="rimg-empty">Opening ' + esc(CLIENT_NAME || 'the client') + '’s Drive folder…</div></div>'
+      + '<div class="rimg-nav"></div><div class="rimg-body"><div class="rimg-empty">Opening ' + (cl ? 'your photos' : esc(CLIENT_NAME || 'the client') + '’s Drive folder') + '…</div></div>'
       + '<div class="rimg-ft">'
-      + '<button type="button" data-act="upload">Upload from computer</button>'
+      + '<button type="button" data-act="upload">' + (cl ? 'Upload a photo' : 'Upload from computer') + '</button>'
       + '<button type="button" data-act="undo" title="Put back the image from before the last change">Undo last change</button>'
       + '<span class="rimg-msg"></span><span class="sp"></span>'
-      + '<a data-act="drive" class="off" target="_blank" rel="noopener">Open in Drive</a>'
-      + '<button type="button" data-act="copy" disabled>Copy link</button>'
+      + (cl ? '' : '<a data-act="drive" class="off" target="_blank" rel="noopener">Open in Drive</a>'
+      + '<button type="button" data-act="copy" disabled>Copy link</button>')
       + '<button type="button" data-act="use" class="go" disabled>Use this photo</button>'
       + '<input type="file" accept="image/jpeg,image/png,image/webp" hidden></div></div>';
     document.body.appendChild(ov);
@@ -9663,7 +9672,7 @@ boot();
     document.addEventListener('keydown', esc_);
     ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('.rimg-x')) close(); });
     ov.querySelector('[data-act="use"]').onclick = () => apply({ file_id: S.sel });
-    ov.querySelector('[data-act="copy"]').onclick = copyLink;
+    if (!cl) ov.querySelector('[data-act="copy"]').onclick = copyLink;
     ov.querySelector('[data-act="undo"]').onclick = undo;
     ov.querySelector('[data-act="upload"]').onclick = () => ov.querySelector('input[type=file]').click();
     ov.querySelector('input[type=file]').onchange = e => upload(e.target.files[0]);
@@ -9676,9 +9685,9 @@ boot();
     S.sel = id;
     S.ov.querySelectorAll('.rimg-tile').forEach(t => t.classList.toggle('sel', t.dataset.id === id));
     S.ov.querySelector('[data-act="use"]').disabled = !id;
-    S.ov.querySelector('[data-act="copy"]').disabled = !id;
+    const cp = S.ov.querySelector('[data-act="copy"]'); if (cp) cp.disabled = !id;
     const d = S.ov.querySelector('[data-act="drive"]');
-    d.classList.toggle('off', !id); if (id) d.href = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/view';
+    if (d) { d.classList.toggle('off', !id); if (id) d.href = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/view'; }
   }
   async function browse(folder){
     const gen = ++S.gen, body = S.ov.querySelector('.rimg-body'), nav = S.ov.querySelector('.rimg-nav');
@@ -9727,13 +9736,14 @@ boot();
   async function apply(src){
     if (!S || (!src.file_id && !src.library_path)) return;
     const r = S.r;
-    if (r.approved && !confirm('The client has approved "' + r.title + '". Replace the image and send it back to them for approval?')) return;
+    if (!isClient() && r.approved && !confirm('The client has approved "' + r.title + '". Replace the image and send it back to them for approval?')) return;
     busy(true); msg(kindOf(r) === 'page' || kindOf(r) === 'linkedin' ? 'Making the new image… (a few seconds)' : 'Saving…');
     try {
       const j = await call(Object.assign({ action: 'apply', item_id: r.id }, src));
       S.close();
       repaint(r, j.item);
-      badge(j.reapproval ? 'Image replaced. Sent back to the client for approval.' : 'Image replaced', 'ok');
+      badge(isClient() ? (j.item && j.item.approved ? 'Photo changed' : 'Photo changed. Click Approve when you\'re happy with it.')
+        : j.reapproval ? 'Image replaced. Sent back to the client for approval.' : 'Image replaced', 'ok');
       if (j.notes && j.notes.length) setTimeout(() => alert(j.notes.join('\n')), 50);
     } catch (e) { busy(false); msg(e.message, true); }
   }
@@ -9744,7 +9754,7 @@ boot();
     try {
       const j = await call({ action: 'undo', item_id: r.id });
       S.close(); repaint(r, j.item);
-      badge(j.reapproval ? 'Old image back. The client still needs to approve it again.' : 'Old image back', 'ok');
+      badge(!isClient() && j.reapproval ? 'Old image back. The client still needs to approve it again.' : 'Old image back', 'ok');
     } catch (e) { busy(false); msg(e.message, true); }
   }
   // A photo from the computer: shrunk to 1600px in the browser first, so the upload is small.
