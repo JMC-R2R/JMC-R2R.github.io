@@ -36,6 +36,8 @@
   TP.cloud.connected = function () { return !!auth(); };
   TP.cloud.sendCode = function (email) { return call('POST', '/auth/v1/otp', { email: String(email).trim(), create_user: false }); };
   TP.cloud.verify = function (email, code) { return call('POST', '/auth/v1/verify', { type: 'email', email: String(email).trim(), token: String(code).replace(/\D/g, '') }).then(function (t) { keep(t, String(email).trim()); }); };
+  // adding a team member (approvers): makes their sign-in account so their first code works. Sends them an email from the sign-in system.
+  TP.cloud.invite = function (email) { return call('POST', '/auth/v1/otp', { email: String(email).trim().toLowerCase(), create_user: true }); };
   TP.cloud.drop = function () { TP.store.del(KEY); };
   TP.cloud.signOut = function () {
     var a = auth(), done = function () { TP.store.del(KEY); (window.top || window).location.replace('login.html'); };
@@ -43,6 +45,12 @@
     call('POST', '/auth/v1/logout?scope=local', undefined, a.access).then(done, done);
   };
   TP.cloud.rpc = function (fn, args) { return token().then(function (tk) { return call('POST', '/rest/v1/rpc/' + fn, args || {}, tk); }); };
+  // Staff and access: the first sign-in of someone added in the app makes their staff record; every sign-in returns what they may view.
+  // Before golive/staff-access.sql is applied the function doesn't exist yet, and everyone keeps seeing every section.
+  TP.HIDE = [];
+  TP.claim = function () {
+    return TP.cloud.rpc('tp_claim').then(function (r) { TP.HIDE = (r && r.perms && r.perms.hide) || []; return r; }, function (e) { if (e.status === 404) return null; throw e; });
+  };
 
   // ---- saving: each change goes to the database in order. If one is refused, say why and reload what is really saved. ----
   var Q = Promise.resolve(), pending = 0, failed = null;
