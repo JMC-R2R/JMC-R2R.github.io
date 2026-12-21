@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Time & Payroll - Ready to Rank</title>
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://tjgrtrazyepvbcmmdhet.supabase.co; connect-src 'self' https://tjgrtrazyepvbcmmdhet.supabase.co; frame-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="booting">
+<div class="bootmsg" id="bootMsg"><p class="note">Loading Time &amp; Payroll…</p></div>
+<header class="top"><button class="btn ghost sm menubtn" id="menuBtn" aria-controls="side" aria-expanded="false" aria-label="Menu">☰</button><img src="assets/logo.png" alt="Ready to Rank" id="logo"><img src="assets/logo-ink.png" alt="" id="logoInk" hidden><span class="name">Time & Payroll</span><div class="who"><span id="who"></span><button type="button" class="iconbtn" id="bellBtn" aria-label="Notifications" aria-expanded="false" aria-controls="notif" title="Notifications"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span class="bdg" id="bellN" hidden></span></button><button class="btn sm" id="openTracker" aria-controls="trkPop" aria-expanded="false">Open <span class="trkw">R2R </span>Tracker</button><button class="btn ghost sm" id="signout">Sign out</button></div></header>
+
+<div class="layout">
+<nav class="side" id="side" aria-label="Sections"><div class="sidehead"><button type="button" class="sidemin" id="sideCollapse" aria-controls="side" aria-expanded="true" aria-label="Minimise the side panel to icons" title="Minimise the side panel to icons"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button></div><div id="sideLinks"></div><div class="sidefoot"><button class="btn wide sm" id="sideTracker" title="Open R2R Tracker"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/></svg><span class="lbl">Open R2R Tracker</span></button></div></nav>
+<div class="scrim" id="scrim" hidden></div>
+<main id="secTop">
+<div id="secOverview" class="dash">
+<div class="dhead">
+  <div>
+    <p class="eyebrow" id="dEyebrow">Time tracking and payroll</p>
+    <h1 id="prTitle">Overview</h1>
+    <p class="period" id="period"></p>
+  </div>
+  <div class="dctl">
+    <select id="dWho" aria-label="Team member"></select>
+    <label class="persel"><span>Pay period</span><select id="perSel" aria-label="Pay period"></select></label><div class="seg dseg" role="group" aria-label="Compare by"><button type="button" data-dv="week" aria-pressed="true">Weekly</button><button type="button" data-dv="month" aria-pressed="false">Month over month</button></div>
+  </div>
+</div>
+
+<div class="dkpis" id="dKpi"></div>
+
+<div class="dgrid">
+  <section class="panel" aria-labelledby="dMainT">
+    <div class="phead"><div><h2 id="dMainT">Approved hours</h2><p class="psub" id="dMainS"></p></div><button type="button" class="btn ghost sm" data-tbl="dMainTbl" aria-expanded="false">Show table</button></div>
+    <div class="dleg" id="dMainLeg"></div>
+    <div class="chart" id="dMain"></div>
+    <div class="dtbl scroll" id="dMainTbl" hidden></div>
+  </section>
+  <aside class="panel" aria-labelledby="dQT">
+    <div class="phead"><div><h2 id="dQT">Needs attention</h2><p class="psub" id="dQS">Open an item to review it</p></div></div>
+    <div class="dq" id="dQueue"></div>
+  </aside>
+</div>
+
+<div class="dgrid even">
+  <section class="panel" aria-labelledby="dSubT">
+    <div class="phead"><div><h2 id="dSubT"></h2><p class="psub" id="dSubS"></p></div><button type="button" class="btn ghost sm" data-tbl="dSubTbl" aria-expanded="false">Show table</button></div>
+    <div class="dleg" id="dSubLeg"></div>
+    <div class="chart" id="dSub"></div>
+    <div class="dtbl scroll" id="dSubTbl" hidden></div>
+  </section>
+  <aside class="panel" aria-labelledby="dNextT">
+    <div class="phead"><div><h2 id="dNextT">Coming up</h2><p class="psub">Holidays, shifts, leave and overtime from today</p></div></div>
+    <div class="dq" id="dNext"></div>
+  </aside>
+</div>
+
+<div class="dgrid one">
+  <section class="panel" aria-labelledby="dPplT">
+    <div class="phead"><div><h2 id="dPplT"></h2><p class="psub" id="dPplS"></p></div></div>
+    <div class="scroll"><table class="t dppl" id="dPpl"></table></div>
+  </section>
+</div>
+<p class="note dnote" id="lead">Hours, activity level, a screenshot every 10 minutes, and idle time flagged for review. Flagged time and manual hours aren't paid until Jose or Chris (Operations Manager) approves them, and payroll is worked out from approved hours only.</p>
+<p class="note dnote" id="estNote"></p>
+<div class="dtip" id="dTip" role="status" hidden></div>
+</div>
+
+<section class="card" id="secAlloc">
+  <div class="row between"><div><h2 style="margin:0">Client allocation · <span class="perRange">1 to 18 December 2026</span></h2><p class="note" style="margin:2px 0 0">Where the team's hours went, by client brand, most time first.</p></div>
+    <div class="row"><select id="alWho" aria-label="Team member"></select><button class="btn ghost sm" id="alCsv">Export CSV</button></div></div>
+  <p class="alanswer" id="alAnswer"></p>
+  <div class="kpis small4" id="alKpi"></div>
+  <h3 class="sub">Productivity per person</h3>
+  <div class="scroll"><table class="t" id="alProd"></table></div>
+  <h3 class="sub">Activity by day (work items found)</h3>
+  <div class="scroll"><table class="t days" id="alDays"></table></div>
+  <h3 class="sub">Said in meetings about hours and workload</h3>
+  <ul class="alnotes" id="alNotes"></ul>
+  <h3 class="sub">Most time per person</h3>
+  <div class="altops" id="alPeople"></div>
+  <h3 class="sub">Hours per client brand</h3>
+  <div class="albars" id="alBars"></div>
+  <h3 class="sub">Team allocation per client brand</h3>
+  <div class="scroll"><table class="t almatrix" id="alMatrix"></table></div>
+  <h3 class="sub">Tasks per client</h3>
+  <div class="people" id="alTasks"></div>
+  <p class="note">Work items for Janice, Jhen, Armand and Chris (<span class="perRange">1 to 18 December 2026</span>), from every source we can reach: Slack client and team channels (never DMs), Google Calendar, the team work log, GitHub commits, Google Drive files they edited, Gemini notes from the team meetings, notes from 15 client meetings, and the work log Jose keeps. Same piece of work in two places is listed once with all its sources. <b>Hours per day</b>: Janice and Armand from their sign-in and sign-out posts in #r2r-writers; Jhen from her first to last activity in Slack and Calendar; Chris from her first to last activity across Slack, Calendar, Claude Code, GitHub, Google Drive and the meetings she hosted (neither posts sign-ins); 1 hour break taken off any day over 5 hours. Weekend days count only when there was recorded work. Meetings use their real length (huddles left running in the calendar use the real length from the meeting notes); the rest of the day is split across that day's other work, weighted by Slack activity. Assigned items are listed but get no hours. These are estimates from activity, not tracked time: the R2R Tracker or Scrin replaces them when live.</p>
+</section>
+<div class="altip" id="alTip" hidden></div>
+
+<section class="card" id="secTeam">
+  <div class="row between"><h2 style="margin:0">Team</h2><span class="note" style="margin:0">Add your photo so everyone can see who's who. JPG or PNG, cropped to a square.</span></div>
+  <div class="team" id="team"></div>
+  <input type="file" id="avFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+</section>
+
+<div class="grid2" id="secFlags">
+  <section class="card"><h2>Flags to review</h2><div id="prFlags"></div></section>
+  <section class="card" id="tmCard"><h2>Web timer</h2><p class="note" style="margin-top:-4px">For tracking in this page. Staff normally use the R2R Tracker, which also takes screenshots.</p>
+    <div class="grid2 tight">
+      <label class="f"><span>Who</span><select id="tmWho"></select></label>
+      <label class="f"><span>Client and task</span><input id="tmTask" list="tmList" placeholder="Pick or type a client and task"><datalist id="tmList"></datalist></label>
+    </div>
+    <div class="clock"><b id="tmClock">0:00:00</b><span id="tmState">Not running</span></div>
+    <div class="row"><button id="tmGo" class="btn">Start</button></div>
+    <div id="tmPrompt"></div>
+    <div id="tmLog" class="small log"></div>
+    <p class="note">Idle means no mouse or keyboard activity in this tab for 5 minutes. The person is asked whether to keep or discard that time. Kept idle time is flagged for review.</p>
+  </section>
+</div>
+
+<section class="card" id="secManual">
+  <div class="row between"><h2 style="margin:0">Manual hours</h2>
+    <select id="manFilter" aria-label="Show"><option value="all">Show all</option><option value="wait">Waiting for approval</option><option value="done">Approved or declined</option></select></div>
+  <p class="note" style="margin-top:-4px">Hours added by hand aren't paid until <b>Jose</b> or the <b>Operations Manager</b> approves them. Either one can approve. Use remarks to explain the time or ask a question about it.</p>
+  <form id="manForm" class="manform" autocomplete="off">
+    <label class="f"><span>Person</span><select id="manWho"></select></label>
+    <label class="f"><span>Day</span><select id="manDay"></select></label>
+    <label class="f"><span>Hours</span><input id="manHrs" type="number" min="0.25" max="12" step="0.25" value="1"></label>
+    <label class="f wide"><span>Reason or remarks (required)</span><textarea id="manWhy" rows="2" maxlength="500" placeholder="For example: client call on my phone, away from the computer"></textarea></label>
+    <div class="wide row"><button class="btn" type="submit">Send for approval</button><span class="err" id="manErr" role="alert"></span></div>
+  </form>
+  <div id="manList"></div>
+</section>
+
+<section class="card" id="secOT">
+  <div class="row between"><h2 style="margin:0">Overtime</h2><span class="note" id="otRule" style="margin:0"></span></div>
+  <div class="row between" style="margin-top:6px"><h3 style="margin:0">OT applications</h3>
+    <select id="otaFilter" aria-label="Show"><option value="all">Show all</option><option value="wait">Waiting for approval</option><option value="done">Approved or declined</option></select></div>
+  <p class="note" style="margin-top:-4px">All overtime needs a reason and approval from <b>Jose</b> or the <b>Operations Manager</b> (Chris's own goes to Jose). Apply at least <b>8 hours before</b> the overtime starts. Pre-shift and post-shift OT can be <b>2 hours at most</b> each. Holiday OT is for days in the holiday calendar, and rest day OT (RDOT) is for Saturdays and Sundays. From 18 Dec 2026, overtime without an approved application isn't paid. Times are Melbourne time.</p>
+  <form id="otaForm" class="manform otaform" autocomplete="off">
+    <label class="f"><span>Person</span><select id="otaWho"></select></label>
+    <label class="f"><span>Type</span><select id="otaType"></select></label>
+    <label class="f"><span>Date</span><input id="otaDay" type="date"></label>
+    <label class="f"><span>Start time</span><input id="otaStart" type="time" step="900" value="17:00"></label>
+    <label class="f"><span>End time</span><input id="otaEnd" type="time" step="900" value="19:00"></label>
+    <label class="f wide"><span>Reason (required)</span><textarea id="otaWhy" rows="2" maxlength="500" placeholder="For example: client launch needs checking after hours"></textarea></label>
+    <div class="wide row"><button class="btn" type="submit">Apply for OT</button><span class="note" id="otaCount"></span><span class="err" id="otaErr" role="alert"></span></div>
+  </form>
+  <div id="otaList"></div>
+  <h3 style="margin:18px 0 6px">Overtime worked</h3>
+  <div id="otList" class="people"></div>
+</section>
+
+<section class="card" id="secLeave">
+  <div class="row between"><h2 style="margin:0">Holidays and leave</h2>
+    <select id="lvFilter" aria-label="Show"><option value="all">Show all</option><option value="wait">Waiting for approval</option><option value="done">Approved or declined</option></select></div>
+  <p class="note" style="margin-top:-4px">Apply for leave here. <b>Jose</b> or the <b>Operations Manager</b> approves it (Chris's own leave goes to Jose). Approved vacation, sick and emergency leave is paid as a normal <span id="lvDayH">8</span>-hour day, or half that for a half day. Unpaid leave isn't paid. Weekends and holidays inside the dates aren't counted.</p>
+  <form id="lvForm" class="manform lvform" autocomplete="off">
+    <label class="f"><span>Person</span><select id="lvWho"></select></label>
+    <label class="f"><span>Type</span><select id="lvType"></select></label>
+    <label class="f"><span>First day</span><input id="lvFrom" type="date"></label>
+    <label class="f"><span>Last day</span><input id="lvTo" type="date"></label>
+    <label class="f chk" id="lvHalfL" hidden><input id="lvHalf" type="checkbox"> <span>Half day</span></label>
+    <label class="f wide"><span>Reason (required)</span><textarea id="lvWhy" rows="2" maxlength="500" placeholder="For example: family event, doctor's appointment"></textarea></label>
+    <div class="wide row"><button class="btn" type="submit">Apply for leave</button><span class="note" id="lvCount"></span><span class="err" id="lvErr" role="alert"></span></div>
+  </form>
+  <div id="lvList"></div>
+  <h3 style="margin:18px 0 6px">Leave balance <span id="lvYear"></span></h3>
+  <div class="scroll"><table class="t" id="lvBal"></table></div>
+  <div class="row" id="lvAllow" style="margin-top:8px"></div>
+  <h3 style="margin:18px 0 6px">Holidays off</h3>
+  <p class="note" style="margin-top:-2px">The company holiday calendar. A paid holiday counts as a normal working day in payroll. Only Jose and the Operations Manager can add or remove holidays.</p>
+  <div class="scroll"><table class="t" id="holList"></table></div>
+  <form id="holForm" class="manform holform" autocomplete="off" hidden>
+    <label class="f"><span>Holiday name</span><input id="holName" maxlength="80" placeholder="For example: New Year's Day"></label>
+    <label class="f"><span>First day</span><input id="holFrom" type="date"></label>
+    <label class="f"><span>Last day</span><input id="holTo" type="date"></label>
+    <label class="f"><span>Pay</span><select id="holPaid"><option value="1">Paid off</option><option value="0">Unpaid</option></select></label>
+    <div class="wide row"><button class="btn" type="submit">Add holiday</button><span class="err" id="holErr" role="alert"></span></div>
+  </form>
+</section>
+
+<section class="card" id="secSheet">
+  <div class="row between"><h2 style="margin:0" id="tsTitle">Timesheet</h2>
+    <div class="row"><div class="seg" id="viewSeg" role="group" aria-label="Timesheet view"><button type="button" data-view="day">Daily</button><button type="button" data-view="week">Weekly</button></div>
+      <div class="seg" id="subSeg" role="group" aria-label="Daily view" hidden style="display:none"><button type="button" data-sub="sum">Summary</button><button type="button" data-sub="hour">Per hour</button></div>
+      <select id="tsPick" aria-label="Day or week"></select></div></div>
+  <p class="note" id="tsNote" hidden>Per hour, worked out from the 10-minute screenshots: minutes worked and activity in each hour. Red means an idle screenshot in that hour.</p>
+  <div class="scroll"><table class="t" id="prSheet"></table></div>
+</section>
+
+<section class="card" id="secShots">
+  <div class="row between"><h2 style="margin:0">Screenshots</h2>
+    <div class="row"><select id="prWho" aria-label="Person"></select><select id="prDay" aria-label="Day"></select>
+      <button class="btn ghost sm" id="shotOpen">Expand all</button><button class="btn ghost sm" id="shotClose">Collapse all</button>
+      <label class="row small check"><input type="checkbox" id="prBlur"> Blur for privacy</label></div></div>
+  <div class="desk row between" id="deskBar">
+    <div><b>R2R Tracker</b><span class="note" id="deskNote">Loading tracker data…</span></div>
+    <input type="file" id="deskIn" hidden>
+  </div>
+  <div id="prShots"></div>
+</section>
+
+<section class="card" id="secPay">
+  <div class="row between"><div><h2 style="margin:0" id="payTitle">Payroll run</h2><p class="note" id="payPeriod" style="margin:2px 0 0"></p></div>
+    <div class="row" id="mgrOnly">
+      <span class="small muted" id="otView"></span>
+      <span class="row" id="otEdit" hidden><input id="prOt" type="hidden" value="1"><label for="prOtAfter" class="small">Overtime</label>
+        <span class="small">after</span><input id="prOtAfter" type="number" step="0.5" min="1" max="24" style="width:70px"><span class="small">h a day</span></span>
+      <button class="btn ghost" id="prEdit">Edit rates and currency</button>
+      <button class="btn" id="prSave" hidden>Save</button><button class="btn ghost" id="prCancel" hidden>Cancel</button>
+      <button class="btn ghost" id="prCsv">Export payroll CSV</button></div></div>
+  <div class="scroll"><table class="t" id="prPay"></table></div>
+  <p class="note">Monthly pay period, with the cut-off on the last day of the month. Each person is paid in their own currency (USD or AUD); totals are shown per currency and never converted. Type a new hourly rate in the box and pick AUD or USD. Jose and Chris can change anyone else's rate, and nobody changes their own. A new rate applies from the first day of the current month; earlier months keep the rate they had. Only Jose and Chris can see rates and pay. Overtime is approved hours over the daily limit, paid at the same hourly rate. Manual hours count once approved. "Invoice" opens each person's invoice for the period, which shows whether it has been paid, like a receipt, and can be downloaded. Tax and statutory deductions are not included.</p>
+</section>
+</main>
+</div>
+
+<!-- R2R Tracker pop-up: a window inside the page, so the browser can't block it. Drag the title bar to move it. -->
+<div class="popwin" id="trkPop" hidden role="dialog" aria-label="R2R Tracker">
+  <div class="popbar" id="popBar"><b>R2R Tracker</b><span class="note">Drag to move · closing keeps the timer running</span>
+    <button class="btn ghost sm" id="popMin" aria-label="Minimise">–</button><button class="btn ghost sm" id="popX" aria-label="Close">×</button></div>
+  <iframe id="trkFrame" title="R2R Tracker" allow="display-capture"></iframe>
+  <div class="grip" id="popGrip" aria-hidden="true"></div>
+</div>
+
+<div class="modal" id="shotM" hidden><div class="box"><div class="row between"><h3 id="shotT" style="margin:0"></h3><button class="btn ghost" id="shotX">Close</button></div><div id="shotB"></div></div></div>
+<div class="modal" id="invM" hidden><div class="box invbox">
+  <div class="row between invtools"><div class="row" id="invPay"></div>
+    <div class="row"><button class="btn ghost" id="invDl">Download invoice</button><button class="btn ghost" id="invPrint">Print or save as PDF</button><button class="btn ghost" id="invX">Close</button></div></div>
+  <div id="invDoc"></div>
+</div></div>
+<div id="toast" role="status"></div>
+<script src="shared.js"></script>
+<script src="config.js"></script>
+<section class="notif" id="notif" role="dialog" aria-label="Notifications" hidden>
+  <div class="nhead"><div><h3>Notifications</h3><p class="note" id="notifSub"></p></div><button type="button" class="iconbtn sm" id="notifX" aria-label="Close notifications">✕</button></div>
+  <div class="ntabs" id="notifTabs" role="tablist"></div>
+  <div class="nbar" id="notifBar"></div>
+  <div class="nlist" id="notifList"></div>
+</section>
+<button type="button" class="chatfab" id="chatFab" aria-controls="chatBox" aria-expanded="false"><span class="rmark" aria-hidden="true"></span><span id="chatFabL">Chat</span><span class="bdg" id="chatN" hidden></span></button>
+<section class="chatbox" id="chatBox" role="dialog" aria-label="Chat" hidden>
+  <div class="chead"><button type="button" class="iconbtn sm" id="chatBack" aria-label="Back to conversations" hidden>←</button><span class="rmark" aria-hidden="true"></span><span class="cpair" id="chatPair" aria-hidden="true" hidden></span><div class="ctitle"><b id="chatT">Chat</b><small id="chatS"></small></div><button type="button" class="iconbtn sm" id="chatX" aria-label="Close chat">✕</button></div>
+  <div class="cshared" id="chatShared" hidden></div>
+  <div class="cthreads" id="chatThreads"></div>
+  <div class="cmsgs" id="chatMsgs" aria-live="polite"></div>
+  <form class="cform" id="chatForm" hidden><div class="cref" id="chatRef" hidden></div><div class="crow"><textarea id="chatIn" rows="1" maxlength="1000" placeholder="Write a message" aria-label="Message"></textarea><button class="btn sm" id="chatSend">Send</button></div><p class="note cnote">Enter to send · Shift+Enter for a new line</p></form>
+</section>
+<script src="cloud.js"></script>
+<script src="boot.js"></script>
+<script src="start.js"></script>
+</body>
+</html>
