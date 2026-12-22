@@ -2223,7 +2223,7 @@
         <section class="artqc" id="artQC" hidden></section><h4>Comments</h4>
         <label class="showres"><input type="checkbox" id="artShowRes"> Show resolved</label>
         <div id="artComments"></div>
-        <section class="artlog" id="artLog" hidden><h4>Change log <span class="adm-only">Admins only</span></h4>
+        <section class="artlog" id="artLog" hidden><h4>Change log <span class="adm-only">Team only</span></h4>
           <div id="artLogList"></div></section></aside>
     </div>
   </div>
@@ -2730,11 +2730,12 @@ function renderArtQC(id){
   });
 }
 
-/* Change log for the open article: who changed what and when. Hub admins only. The events
+/* Change log for the open article: who changed what and when. All staff (Jose 22/12/2026: the
+   delivery team needs it), read-only. It was hub admins only before that. The events
    table is staff-only in the database as well, so a client login reads nothing here. */
 async function loadArticleLog(itemId){
   const box = $('artLog');
-  if (!ME || ME.admin !== true) { box.hidden = true; return; }
+  if (!ME || ME.kind !== 'internal') { box.hidden = true; return; }
   box.hidden = false;
   $('artLogList').innerHTML = '<p class="empty">Loading…</p>';
   const { data, error } = await sb.from('ch_item_events').select('*').eq('item_id', itemId)
@@ -3808,6 +3809,11 @@ function expandTabs(){
   if (ME.kind === 'internal') out.push({ key:'feedback', audience:'internal', enabled:true,
     title:'Client feedback', short:'Feedback',
     intro:'Every note, change request and comment from the client, newest first. Open any one to jump straight to the item.' });
+  // Jose 22/12/2026: the delivery team sees the change log without being hub admins. Admins already
+  // have it on the Admin tab, with the release, to-do and team controls that stay admin only.
+  if (ME.kind === 'internal' && !ME.admin) out.push({ key:'changelog', audience:'internal', enabled:true,
+    title:'Change log', short:'Change log',
+    intro:'Every approval, rejection, note, comment, draft and publish on this client, newest first. View only.' });
   if (ME.kind === 'internal' && CFG.teamFeedback) out.push({ key:'teamfb', audience:'internal', enabled:true,
     title:'Hub bugs & ideas', short:'Bugs & ideas',
     intro:'Found a bug, or have an idea or an update for the hub? Add it here. Every new entry posts to #client-hot-chicken, and you are tagged there when yours is fixed. Fixes land on this hub first, then roll out to every client hub.' });
@@ -6340,6 +6346,7 @@ function renderPanel(t){
   if (t.key === 'admin')        { el.innerHTML = head(t)+adminMarkup();       wireAdmin(el);         return; }
   if (t.key === 'reporting')    { el.innerHTML = '<div class="dashframe-wrap"><iframe class="dashframe" id="dashFrame" title="Reporting dashboard" scrolling="no"></iframe></div>'; return; }
   if (t.key === 'feedback')     { el.innerHTML = head(t)+'<div id="fbBody"><p class="empty">Loading…</p></div>'; wireFeedback(el); return; }
+  if (t.key === 'changelog')    { el.innerHTML = head(t)+changeLogMarkup();   wireChangeLog(el);     return; }
   if (t.key === 'teamfb')       { el.innerHTML = head(t)+teamFbMarkup(); wireTeamFb(el); return; }
   if (t.key === 'tickets')      { el.innerHTML = head(t)+ticketsMarkup(); wireTickets(el); return; }
   if (t.key === 'suggestions')  { el.innerHTML = head(t)+suggestionsMarkup(); wireSuggestions(el); return; }
@@ -6673,6 +6680,26 @@ async function wireAdmin(el){
     el.querySelector('#mName').value=''; el.querySelector('#mEmail').value=''; el.querySelector('#mRole').value='';
     await loadAdmin(); paint();
   });
+}
+
+/* The change log on its own, for staff who are not hub admins. Reads only. */
+function changeLogMarkup(){
+  return '<div class="adm"><section class="adm-sec">'
+    + '<div class="adm-head"><div><h3>Change log</h3>'
+    + '<p>The latest 200 entries. Entries before 03/10/2026 have no name against them because the log did not record one.</p></div>'
+    + '<span class="adm-count" id="evCount"></span></div>'
+    + '<div id="evList"><p class="empty">Loading…</p></div>'
+  + '</section></div>';
+}
+async function wireChangeLog(el){
+  const { data, error } = await sb.from('ch_item_events').select('*').eq('client_id', CLIENT_ID)
+    .neq('kind', 'ai_suggested').order('created_at', {ascending:false}).limit(200);
+  const box = el.querySelector('#evList');
+  if (!box) return;
+  if (error) { box.innerHTML = '<p class="empty">Could not load the change log.</p>'; return; }
+  const list = data || [];
+  box.innerHTML = eventsMarkup(list);
+  el.querySelector('#evCount').textContent = list.length + (list.length === 200 ? '+' : '') + ' entries';
 }
 
 function wireAdminRows(el, paint){
