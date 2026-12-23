@@ -1237,7 +1237,7 @@ function renderFresh(){
 let ovR="all"; try{const v=localStorage.getItem("stcRange"); if(["7","14","30","all"].includes(v)) ovR=v}catch(e){}
 function ovRange(){
   const S=spendDoc, md=S?(S.days||[]).filter(x=>!(S.partialToday&&x.d===S.asOf)):[], td=(S&&S.tiktok&&S.tiktok.days)||[];
-  const ends=[]; if(md.length) ends.push(md[md.length-1].d); if(td.length) ends.push(td[td.length-1].d); if(leadsDoc&&leadsDoc.asOf) ends.push(leadsDoc.asOf);
+  const ends=[]; if(md.length) ends.push(md[md.length-1].d); if(td.length){ const tl=td[td.length-1].d, ta=S.tiktok.asOf; ends.push(ta&&ta>tl?ta:tl); } /* TikTok adds no rows while its ads are off, so use the date it was last checked, not its last row, or the whole Overview stops there */ if(leadsDoc&&leadsDoc.asOf) ends.push(leadsDoc.asOf);
   if(!ends.length) return null;
   const to=ends.sort()[0], back=(iso,n)=>{const d=new Date(iso+"T00:00:00");d.setDate(d.getDate()-n);return isoL(d)};
   /* All time starts on the first day of ad spend, so leads and spend cover the same days. */
