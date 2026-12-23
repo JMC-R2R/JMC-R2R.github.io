@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Your Body Hub, preview</title>
+<style>
+*{box-sizing:border-box;margin:0}body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#f6ecf5;color:#3a1438;font:16px/1.5 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:100%;max-width:420px;background:#fff;border-radius:18px;padding:36px 30px;text-align:center;border-top:6px solid #90278e}
+img{height:64px;width:auto;margin-bottom:18px}h1{font-size:24px;line-height:1.2;font-weight:800}p{margin:8px 0 22px;color:#5d4a5c}
+label{display:block;text-align:left;font-weight:700;font-size:14px;margin-bottom:6px}
+input{width:100%;font:inherit;padding:13px 14px;border:2px solid #e4d3e4;border-radius:10px;color:#3a1438}input:focus{outline:3px solid #62c4bb;border-color:#90278e}
+button{width:100%;margin-top:14px;min-height:50px;border:0;border-radius:26px;background:#90278e;color:#fff;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer}button:hover{background:#6c2766}button:focus-visible{outline:3px solid #62c4bb;outline-offset:2px}button:disabled{opacity:.7}
+#m{min-height:24px;margin:12px 0 0;color:#a3261c;font-weight:600}
+</style></head><body><main>
+<img src="https://update.readytorank.com.au/ybh-content-hub/assets/ybh-logo.png" alt="Your Body Hub">
+<h1>Preview of your new hub</h1><p>Enter the password you were sent to open it.</p>
+<form id="f"><label for="p">Password</label><input id="p" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required autofocus>
+<button id="b">Open the preview</button><p id="m" role="alert"></p></form></main>
+<script>(()=>{
+const $=i=>document.getElementById(i),data=fetch('d.bin').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();});data.catch(()=>{});
+$('f').addEventListener('submit',async e=>{e.preventDefault();const b=$('b'),m=$('m');b.disabled=true;b.textContent='Opening...';m.textContent='';
+let buf;try{buf=await data;}catch(x){m.textContent='The preview did not load. Check your connection and refresh the page.';b.disabled=false;b.textContent='Open the preview';return;}
+let pay;try{const u=new Uint8Array(buf),k0=await crypto.subtle.importKey('raw',new TextEncoder().encode($('p').value.trim().toLowerCase()),'PBKDF2',false,['deriveKey']);
+const k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:u.slice(0,16),iterations:600000},k0,{name:'AES-GCM',length:256},false,['decrypt']);
+pay=await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(16,28)},k,u.slice(28));}catch(x){m.textContent='That password did not work. Please check it and try again.';b.disabled=false;b.textContent='Open the preview';return;}
+try{const o=JSON.parse(await new Response(new Blob([pay]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+const put=s=>s.replace(/@@OJ\/([\w-]+\.jpg)/g,(a,f)=>o.img[f]||a);window.__OJ=o.img;window.__SOC=put(o.soc);const h=o.hub;document.open();document.write(h);document.close();}
+catch(x){m.textContent='This browser is too old to open the preview. Please update it or try another one.';b.disabled=false;b.textContent='Open the preview';}
+});})()</script></body></html>
