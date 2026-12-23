@@ -173,6 +173,42 @@ nav{display:flex;gap:22px;flex-wrap:wrap;color:var(--purple);font-size:15px;flex
 .step p{margin:0;font-size:15px}
 .sms{background:var(--sage-2);border-radius:14px 14px 14px 4px;padding:10px 14px;font-size:15px;margin-top:8px;max-width:420px}
 @media (max-width:520px){.step{grid-template-columns:1fr}}
+.gp{background:var(--sage-2);border-radius:12px;padding:12px 14px;font-size:14px;margin:0 0 12px}
+/* score map */
+.map{background:linear-gradient(180deg,var(--lavender-2),var(--white) 420px);padding-block:40px 64px;position:relative;overflow:hidden}
+.map .wrap{position:relative;z-index:1;max-width:1040px}
+.map .d-c{width:260px;right:-60px;top:10px;opacity:.7}
+.map h2{font:900 clamp(28px,3.6vw,40px)/1.15 var(--head);color:var(--purple);margin:0 0 10px}
+.map .lg{height:52px;width:auto;display:block;margin-bottom:18px}
+.map .sub{max-width:62ch;margin:0 0 26px}
+.map h3{font:900 24px/1.2 var(--head);color:var(--purple);margin:44px 0 4px}
+.map .h3s{color:var(--muted);margin:0 0 16px;max-width:66ch}
+.order{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:0;padding:0;list-style:none;counter-reset:o}
+.order li{background:var(--white);border-radius:18px;box-shadow:0 8px 24px rgba(108,39,102,.09);padding:18px;counter-increment:o}
+.order li::before{content:counter(o);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--purple);color:#fff;font:900 16px var(--head);margin-bottom:10px}
+.order b{display:block;font:800 16px/1.3 var(--head);color:var(--ink);margin-bottom:4px}
+.order span{font-size:14px;line-height:1.5;display:block}
+.mgrid{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:16px}
+.mc{background:var(--white);border-radius:18px;box-shadow:0 8px 24px rgba(108,39,102,.09);padding:18px 20px 8px;min-width:0}
+.mc h4{font:900 19px/1.2 var(--head);color:var(--ink);margin:0}
+.mc .ask{font-size:14px;color:var(--muted);margin:2px 0 8px;line-height:1.4}
+.mr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px;align-items:center;border-top:1px solid var(--line);padding-block:11px}
+.mr .say{display:flex;gap:10px;align-items:center;font-size:15px;line-height:1.35}
+.mr .say i{width:12px;height:12px;border-radius:50%;flex:none}
+.go b{display:block;font:800 15px/1.3 var(--head);color:var(--purple)}
+.go small{display:block;font-size:13px;color:var(--muted);line-height:1.35}
+.ptab{background:var(--white);border-radius:18px;box-shadow:0 8px 24px rgba(108,39,102,.09);overflow-x:auto}
+.ptab table{border-collapse:collapse;width:100%;min-width:720px}
+.ptab th{background:var(--lavender);font:800 14px var(--head);color:var(--purple-dark);text-align:left;padding:12px 16px}
+.ptab td{padding:12px 16px;border-top:1px solid var(--line);vertical-align:top;font-size:15px;line-height:1.35}
+.ptab td:first-child{font-weight:700;color:var(--ink);width:28%}
+.ptab th i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px}
+.exs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.ex{background:var(--white);border:2px solid var(--lavender);border-radius:18px;padding:16px 18px}
+.ex p{margin:0 0 10px;font-size:15px;line-height:1.45}
+.qs{background:var(--lavender);border-radius:22px;padding:24px 26px;margin-top:44px}
+.qs h3{margin-top:0}.qs ol{margin:0;padding-left:22px}.qs li{margin-bottom:10px}.qs li::marker{color:var(--purple);font-weight:900}
+@media (max-width:560px){.mr{grid-template-columns:1fr;gap:4px}.go{padding-left:22px}}
 .deco{position:absolute;pointer-events:none;user-select:none;max-width:none;z-index:0}
 .band{overflow:hidden}
 .band .wrap{position:relative;z-index:1}
@@ -195,17 +231,17 @@ nav{display:flex;gap:22px;flex-wrap:wrap;color:var(--purple);font-size:15px;flex
 .flow .h-rule{width:50px;height:3px;background:var(--lavender);margin:10px 0 16px}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .25s ease-out}@keyframes up{from{transform:translateY(14px);opacity:.5}to{transform:none;opacity:1}}}
 </style>
+
 </head>
 <body>
-
-
 <div class="pbar"><div class="wrap">
-  <span class="lbl"><b>Concept mockup</b> · YBH Body Check · Ready to Rank</span>
+  <span class="lbl"><b>Your Body Hub</b> · Body Check concept</span>
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" data-v="site" aria-selected="true" type="button">1. Website</button>
     <button class="tab" role="tab" data-v="email" aria-selected="false" type="button">2. Result email</button>
     <button class="tab" role="tab" data-v="alert" aria-selected="false" type="button">3. Clinic alert</button>
     <button class="tab" role="tab" data-v="flow" aria-selected="false" type="button">4. Follow-up</button>
+    <button class="tab" role="tab" data-v="map" aria-selected="false" type="button">5. Score map</button>
   </div>
 </div></div>
 
@@ -244,6 +280,7 @@ nav{display:flex;gap:22px;flex-wrap:wrap;color:var(--purple);font-size:15px;flex
 <div class="view" id="v-email" hidden></div>
 <div class="view" id="v-alert" hidden></div>
 <div class="view" id="v-flow" hidden></div>
+<div class="view" id="v-map" hidden></div>
 
 <div class="scrim" id="scrim" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title">
@@ -274,7 +311,7 @@ const Q=[
  {a:"Getting started",t:"How would you like to get started?",o:[["One-on-one with a practitioner","one"],["In a small group class","class"],["Not sure, I'd like advice","unsure"]]}
 ];
 const SV={
- physio:{svc:"Physiotherapy",what:"Our physios find out what's going on and what's been causing it, and you leave your first appointment with a plan.",cta:"Book with a Physio"},
+ physio:{svc:"Physiotherapy",what:"Our Physios find out what's going on and what's been causing it, and you leave your first appointment with a plan.",cta:"Book with a Physio"},
  ep:{svc:"Exercise Physiology",what:"Our Exercise Physiologists build an exercise program around your body, your goals and any health conditions you're managing.",cta:"Book with an Exercise Physiologist"},
  myo:{svc:"Myotherapy",what:"Our Myotherapists treat muscle pain and stiffness with hands-on techniques such as soft tissue work, dry needling and joint mobilisation.",cta:"Book a Myotherapy session"},
  remedial:{svc:"Remedial Massage",what:"Our Remedial Massage therapists work on muscle tension, and many clients make it a regular part of how they unwind.",cta:"Book a Remedial Massage"},
@@ -284,9 +321,24 @@ const SV={
  cls_cancer:{svc:"Movement With Cancer class",what:"A small group class for people during or after cancer treatment, run by our Exercise Physiologists.",cta:"See class times"},
  cls_ageing:{svc:"Active Ageing class",what:"A small group class focused on strength, balance and confidence, run by our Exercise Physiologists.",cta:"See class times"}
 };
+/* ---- Scoring map. The Score map tab is drawn from these same tables, so change a rule here and both update. ----
+   Levels: 3 = going well (20), 2 = mild (13 or 14), 1 = moderate (6 or 7), 0 = every day (0). Each entry is [lead, second option]. */
+const LV=v=>v>=20?3:v>=13?2:v>=6?1:0;
+const TIE=["Pain","Activity","Energy and eating","Movement","Sleep and stress"]; // same level: this order leads
+const HANDS=["myo","remedial"]; // never lead when a medical condition is ticked
+const PAIN={
+ injury:{d:"a recent or sports injury",2:["physio","myo"],1:["physio","myo"],0:["physio","myo"]},
+ surgery:{d:"pain after surgery or a fracture",2:["physio","ep"],1:["physio","ep"],0:["physio","ep"]},
+ muscle:{d:"tight, sore or knotted muscles",2:["remedial","myo"],1:["myo","remedial"],0:["physio","myo"]},
+ chronic:{d:"back or joint pain that keeps coming back",2:["cls_pilates","ep"],1:["ep","remedial"],0:["physio","ep"]},
+ tension:{d:"tension headaches or a stiff neck and shoulders",2:["remedial","myo"],1:["myo","remedial"],0:["physio","myo"]},
+ unsure:{d:"pain you're not sure about",2:["physio","myo"],1:["physio","myo"],0:["physio","myo"]}};
+const AREA={
+ Activity:{2:["cls_pilates","cls_perf"],1:["ep","cls_pilates"],0:["ep",null]},
+ Movement:{2:["cls_pilates","ep"],1:["myo","ep"],0:["physio","ep"]},
+ "Energy and eating":{2:[null,"diet"],1:["diet","ep"],0:["diet","ep"]},
+ "Sleep and stress":{2:["remedial",null],1:["remedial",null],0:["remedial",null]}};
 const COND={diabetes:{lbl:"diabetes",m:"ep",also:"diet"},heartlung:{lbl:"a heart or lung condition",m:"ep",also:"physio"},cancer:{lbl:"cancer",m:"ep",also:"cls_cancer",cls:"cls_cancer"},arthritis:{lbl:"arthritis or osteoporosis",m:"ep",also:"physio",cls:"cls_ageing"},falls:{lbl:"balance or falls",m:"ep",also:"cls_ageing",cls:"cls_ageing"},surgery:{lbl:"recovery from surgery",m:"physio",also:"ep"},neuro:{lbl:"a neurological condition",m:"physio",also:"ep"},gut:{lbl:"gut issues or food intolerances",m:"diet",also:null}};
-const PAIN={injury:{m:"physio",also:"myo",d:"a recent or sports injury"},surgery:{m:"physio",also:"ep",d:"pain after surgery or a fracture"},muscle:{m:"myo",also:"remedial",d:"tight, sore or knotted muscles"},chronic:{m:"ep",also:"remedial",d:"back or joint pain that keeps coming back"},tension:{m:"remedial",also:"myo",d:"tension headaches or a stiff neck and shoulders"},unsure:{m:"physio",also:"myo",d:"pain you're not sure about"}};
-const AREA={Movement:{m:"myo",also:"ep"},Activity:{m:"ep",also:"cls_pilates"},"Sleep and stress":{m:"remedial",also:"myo"},"Energy and eating":{m:"diet",also:"ep"}};
 const BANDS=[[80,"Going strong","var(--good)"],[60,"Room to improve","var(--ok)"],[40,"Worth some support","var(--ok)"],[0,"Time to get some help","var(--low)"]];
 const SAMPLE={name:"Sarah",phone:"0412 345 678",email:"sarah.m@email.com",ans:[2,3,1,2,1,2,[0],3,0]};
 let step=0,ans=Array(9).fill(null),phase="q",lead={name:"",phone:"",email:"",ok:false},done=null;
@@ -295,39 +347,58 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 function steps(a){return [0,1,2,3,4,5,6,7,8]}
 function calc(a,who){
   const parts=AREAS.map((n,k)=>{const i=+Object.keys(SCORED).find(x=>SCORED[x]===n);return {n,v:Q[i].o[a[i]][1]}});
-  const total=parts.reduce((t,p)=>t+p.v,0);
-  const low=parts.slice().sort((x,y)=>x.v-y.v)[0];
-  const flagged=low.v<=7;
+  const total=parts.reduce((t,p)=>t+p.v,0), min=Math.min(...parts.map(p=>p.v));
+  const L=n=>LV(parts.find(p=>p.n===n).v);
+  const ranked=TIE.map(n=>parts.find(p=>p.n===n)).sort((x,y)=>LV(x.v)-LV(y.v));
+  const flagged=LV(ranked[0].v)<=1;
   let band=BANDS.find(b=>total>=b[0]); if(flagged&&band===BANDS[0])band=BANDS[1];
   const conds=(a[6]||[]).slice().sort((x,y)=>x-y).map(i=>Q[6].o[i][1]).filter(c=>c!=="none");
   let ptype=a[1]==null?null:Q[1].o[a[1]][1]; if(ptype==="none")ptype=null;
   const pref=Q[8].o[a[8]][1], dur=Q[7].o[a[7]][1];
-  let key,reason;const alsos=[];
+  // Lead area: the lowest level, ties by TIE. A mild dip in eating is only ever a second option.
+  const lead=flagged?ranked[0]:ranked.find(p=>LV(p.v)===2&&p.n!=="Energy and eating")||null;
+  const svc=p=>{const l=LV(p.v);
+    if(p.n==="Pain")return PAIN[ptype||"unsure"][l];
+    if(p.n==="Activity"&&l===0&&conds.some(c=>c==="falls"||c==="arthritis"))return ["ep","cls_ageing"];
+    return AREA[p.n][l]};
+  // Diabetes: Dietetics leads when eating is low, otherwise Exercise Physiology.
+  const cs=c=>c==="diabetes"&&L("Energy and eating")<=1?{...COND.diabetes,m:"diet",also:"ep"}:COND[c];
+  const medical=conds.filter(c=>c!=="gut");
+  let key,reason,fromArea=false;const alsos=[];
   const add=(k,f)=>{if(k&&k!==key&&!alsos.some(x=>x.k===k)&&alsos.length<2)alsos.push({k,f})};
-  const svcOf=p=>p.n==="Pain"?PAIN[ptype||"unsure"].m:AREA[p.n].m;
-  const sorted=parts.slice().sort((x,y)=>x.v-y.v);
-  if(conds.length&&!flagged){const c=COND[conds[0]];key=c.m;reason=`You told us you're managing ${c.lbl}.`;
-    if(pref==="class"&&c.cls){add(key,c.lbl);key=c.cls}
-    add(c.also,c.lbl);if(conds.length>1)add(COND[conds[1]].m,COND[conds[1]].lbl)}
-  else if(flagged||total<80){let own;
-    if(low.n==="Pain"){const p=PAIN[ptype||"unsure"];key=p.m;own=p.also;reason=`Pain scored lowest for you, and you described it as ${p.d}.`}
-    else{const x=AREA[low.n];key=x.m;own=x.also;reason=`${low.n} scored lowest for you.`}
-    if(pref==="class"&&(key==="ep"||key==="myo")){add(key,low.n.toLowerCase());key="cls_pilates"}
-    conds.forEach(c=>{const C=COND[c];add(C.m===key?C.also:C.m,C.lbl)});
-    sorted.slice(1).filter(p=>p.v<=7).forEach(p=>add(svcOf(p),p.n.toLowerCase()));
-    add(own,low.n.toLowerCase())}
+  const addConds=()=>conds.forEach(c=>{const C=cs(c);add(C.m===key?C.also:C.m,C.lbl)});
+  const lc=p=>p.n.toLowerCase(), cls=(conds.map(c=>COND[c].cls).find(Boolean))||(conds.length?null:"cls_pilates");
+  if(conds.length&&!flagged){const c=cs(conds[0]);key=c.m;reason=`You told us you're managing ${c.lbl}.`;
+    if(pref==="class"&&c.cls){key=c.cls;add(c.m,c.lbl)}
+    addConds();if(lead)add(svc(lead)[0],lc(lead))}
+  else if(lead){const [m,s]=svc(lead),l=LV(lead.v),same=parts.filter(p=>p.v<=lead.v).length>1;
+    key=m;fromArea=true;
+    reason=same?`${lead.n} is one of your lowest areas`:`${lead.n} scored lowest for you`;
+    if(lead.n==="Pain"&&l===0)reason+=", and pain every day is worth having assessed first.";
+    else if(lead.n==="Pain"&&ptype)reason+=`, and you described it as ${PAIN[ptype].d}.`;
+    else reason+=".";
+    if(medical.length&&HANDS.includes(m)){const c=cs(medical[0]);key=c.m;fromArea=false;reason=`You told us you're managing ${c.lbl}, so we'd start here before any hands-on treatment.`}
+    else if(conds[0]==="diabetes"&&(lead.n==="Activity"||lead.n==="Energy and eating")){key=cs("diabetes").m;if(key!==m){fromArea=false;reason="You told us you're managing diabetes, and energy and eating is one of your low areas."}}
+    else if(conds.length&&l===1){const c=cs(conds[0]);if(c.m!==m&&c.m===s){key=c.m;fromArea=false;reason=`You told us you're managing ${c.lbl}, and ${lc(lead)} is one of your low areas.`}}
+    if(!conds.length&&l===2&&pref==="one"&&key.startsWith("cls_")){key="ep";add(m,lc(lead))}
+    add(m,lc(lead));addConds();
+    if(flagged&&pref==="class"&&!(lead.n==="Pain"&&l===0))add(cls,"class");
+    ranked.filter(p=>p!==lead&&LV(p.v)<=1).forEach(p=>add(svc(p)[0],lc(p)));
+    add(s,lc(lead))}
   else{reason="You're going well across the board.";
-    if(pref==="one"){key="ep";add("cls_pilates")}else{key="cls_pilates";add("cls_perf")}}
+    if(pref==="one"){key="ep";add("cls_pilates")}else{key="cls_pilates";if(L("Energy and eating")===3)add("cls_perf")}}
+  if(L("Energy and eating")===2)add("diet","energy and eating");
   const m={...SV[key],why:reason+" "+SV[key].what};
-  const prio=(dur>=3||total<40||low.v===0)?["Book soon","var(--low)"]:(dur>=2||total<60||flagged||conds.length)?["Worth a check","var(--ok)"]:["Ready when you are","var(--good)"];
-  return {parts,total,band,low,m,also:alsos.map(x=>({...SV[x.k],f:x.f})),prio,who,a,flagged,
+  const prio=(dur>=3||total<40||min===0)?["Book soon","var(--low)"]:(dur>=2||total<60||flagged||conds.length)?["Worth a check","var(--ok)"]:["Ready when you are","var(--good)"];
+  return {parts,total,band,low:lead||ranked[0],m,key,alsoKeys:alsos.map(x=>x.k),also:alsos.map(x=>({...SV[x.k],f:x.f})),prio,who,a,flagged,fromArea,gp:L("Sleep and stress")===0,
     condTxt:conds.length?conds.map(c=>COND[c].lbl).join(", "):"None",
     painTxt:ptype?PAIN[ptype].d:"No pain",durTxt:Q[7].o[a[7]][0],prefTxt:Q[8].o[a[8]][0]};
 }
-function color(v){return v>=14?"var(--good)":v>7?"var(--ok)":"var(--low)"}
+const gpNote=r=>r.gp?`<p class="gp">You told us sleep and stress are a struggle most days. It's worth talking to your GP about that too.</p>`:"";
+function color(v){return ["var(--low)","var(--low)","var(--ok)","var(--good)"][LV(v)]}
 function ring(t){const r=64,c=2*Math.PI*r;return `<div class="ring"><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--lavender-2)" stroke-width="14"/><circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--purple)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${c*t/100} ${c}"/></svg><div class="n"><b>${t}</b><span>out of 100</span></div></div>`}
 function bars(parts){return `<div class="bars">${parts.map(p=>`<div class="bar-row"><span>${p.n}</span><span class="tr"><i style="width:${p.v*5}%;background:${color(p.v)}"></i></span><em>${p.v}/20</em></div>`).join("")}</div>`}
-function forLbl(f){if(!f)return "Another option";return AREAS.some(a=>a.toLowerCase()===f)?`For your ${f} score`:`For ${f}`}
+function forLbl(f){if(!f)return "Another option";if(f==="class")return "If you'd like a group class";return AREAS.some(a=>a.toLowerCase()===f)?`For your ${f} score`:`For ${f}`}
 function alsoBlock(r){return r.also.length?`<div class="alsos"><p class="alsos-h">Also worth a look</p><div class="alsos-g">${r.also.map(x=>`<div class="acard"><small>${forLbl(x.f)}</small><strong>${x.svc}</strong><p>${x.what}</p><span class="pill pill-line pill-sm">${x.cta}</span></div>`).join("")}</div></div>`:""}
 const GUIDE_NOTE=`<p class="guide-note">This is a guide to where you could start, not a diagnosis. Not sure? Call us on (03) 8578 6544 and we'll help you choose.</p>`;
 const ALSO_YBH=`<p class="also-ybh">Also at Your Body Hub: Infrared Sauna and Colonic Hydrotherapy.</p>`;
@@ -365,9 +436,9 @@ function render(){
     $("#back").onclick=()=>{phase="q";step=8;render()};
   } else {
     const r=done; prog(100,"Done");
-    stage.innerHTML=`<div class="score">${ring(r.total)}<div><div class="area">Thanks ${esc(r.who.name.trim())}</div><p class="band-lbl">${r.band[1]}</p><span class="lede">Your score shows how you rated 5 areas today. A higher score means you rated them better.</span></div></div>${r.flagged&&r.total>=60?`<div class="ihi" style="margin:0 0 4px"><span class="tick">${TICK}</span>Your ${r.low.n.toLowerCase()} score is low (${r.low.v}/20), so that's where we'd start.</div>`:""}
+    stage.innerHTML=`<div class="score">${ring(r.total)}<div><div class="area">Thanks ${esc(r.who.name.trim())}</div><p class="band-lbl">${r.band[1]}</p><span class="lede">Your score shows how you rated 5 areas today. A higher score means you rated them better.</span></div></div>${r.flagged&&r.fromArea&&r.total>=60?`<div class="ihi" style="margin:0 0 4px"><span class="tick">${TICK}</span>Your ${r.low.n.toLowerCase()} score is low (${r.low.v}/20), so that's where we'd start.</div>`:""}
       ${bars(r.parts)}
-      <div class="match"><small>Where to start</small><strong>${r.m.svc}</strong><p>${r.m.why}</p><div class="ctas"><span class="pill pill-fill pill-sm">${r.m.cta}</span><span class="pill pill-line pill-sm">(03) 8578 6544</span></div></div>${alsoBlock(r)}${GUIDE_NOTE}
+      <div class="match"><small>Where to start</small><strong>${r.m.svc}</strong><p>${r.m.why}</p><div class="ctas"><span class="pill pill-fill pill-sm">${r.m.cta}</span><span class="pill pill-line pill-sm">(03) 8578 6544</span></div></div>${gpNote(r)}${alsoBlock(r)}${GUIDE_NOTE}
       ${ALSO_YBH}
       <div class="sent"><span class="tick">${TICK}</span>We've emailed a copy to ${esc(r.who.email)}.</div>
       <p class="disc">Your Body Score is general guidance based on your own answers. It isn't a diagnosis or a clinical assessment. Our practitioners can give you advice about your own situation.</p>
@@ -387,7 +458,7 @@ function emailView(r){
       <p>Thanks for taking the Body Check. Here's your result and what we'd suggest next.</p>
       <div class="mscore"><b>${r.total}</b><div><span>out of 100</span><br><strong style="font-family:var(--head);font-size:18px;color:var(--ink)">${r.band[1]}</strong></div></div><p style="font-size:14px;color:var(--muted);text-align:center">Your score shows how you rated 5 areas today. A higher score means you rated them better.</p>
       ${bars(r.parts)}
-      <div class="match"><small>Where to start</small><strong>${r.m.svc}</strong><p>${r.m.why}</p><div class="ctas"><span class="pill pill-fill pill-sm">${r.m.cta}</span></div></div>${alsoBlock(r)}
+      <div class="match"><small>Where to start</small><strong>${r.m.svc}</strong><p>${r.m.why}</p><div class="ctas"><span class="pill pill-fill pill-sm">${r.m.cta}</span></div></div>${gpNote(r)}${alsoBlock(r)}
       ${ALSO_YBH}
       <div class="offer"><b>Optional offer (Tara to decide):</b> e.g. a first-visit offer for Body Check leads. Leave blank if there's no offer.</div>
       <p>Not sure what to book? Reply to this email or call us on <b>(03) 8578 6544</b> and we'll help you choose.</p>
@@ -397,7 +468,7 @@ function emailView(r){
   </div>
   <div class="side">
     <div class="card"><h4>What this is</h4>The email the person receives straight after the Body Check. It is sent automatically from the clinic's CRM.</div>
-    <div class="card"><h4>Built from their answers</h4><ul><li>Score and the 5 area bars</li><li>The service matched to their lowest area</li><li>A booking button for that service</li></ul></div>
+    <div class="card"><h4>Built from their answers</h4><ul><li>Score and the 5 area bars</li><li>The service matched to their scores and any health conditions</li><li>A booking button for that service</li></ul></div>
     <div class="card"><h4>Needs from Tara</h4><ul><li>Sender name and address</li><li>Any first-visit offer</li><li>Booking link for each service</li></ul></div>
   </div></div></section>`;
 }
@@ -409,7 +480,7 @@ function alertView(r){
     <div class="mbody">
       <p><span class="prio" style="background:${r.prio[1]}">${r.prio[0]}</span></p>
       <dl class="kv"><dt>Name</dt><dd>${esc(r.who.name)}</dd><dt>Mobile</dt><dd>${esc(r.who.phone)}</dd><dt>Email</dt><dd>${esc(r.who.email)}</dd>
-      <dt>Body Score</dt><dd>${r.total}/100 (${r.band[1]})</dd><dt>Lowest area</dt><dd>${r.low.n} (${r.low.v}/20)</dd><dt>Pain type</dt><dd>${r.painTxt}</dd><dt>Conditions</dt><dd>${r.condTxt}</dd><dt>Concern for</dt><dd>${r.durTxt}</dd>
+      <dt>Body Score</dt><dd>${r.total}/100 (${r.band[1]})</dd><dt>Area to start with</dt><dd>${r.low.n} (${r.low.v}/20)</dd><dt>Pain type</dt><dd>${r.painTxt}</dd><dt>Conditions</dt><dd>${r.condTxt}</dd><dt>Concern for</dt><dd>${r.durTxt}</dd>
       <dt>Prefers</dt><dd>${r.prefTxt}</dd><dt>Suggested</dt><dd>${r.m.svc}</dd><dt>Also</dt><dd>${r.also.length?r.also.map(x=>x.svc).join(", "):"None"}</dd></dl>
       ${bars(r.parts)}
       <p><b>Next step:</b> call ${esc(r.who.name.trim())} within 1 business day and offer a ${r.m.svc} appointment.</p>
@@ -435,9 +506,52 @@ function flowView(r){
     <div class="step"><div class="when">Day 30</div><div><span class="ch">Email</span><b>Retake the Body Check</b><p>An invite to check their score again. It brings back people who weren't ready the first time.</p></div></div>
   </div></div></section>`;
 }
+/* ---- Score map tab, drawn from AREA, PAIN, COND and calc() ---- */
+const LC=["var(--low)","#d98a4b","#d9b44a","var(--good)"];
+function mapView(){
+  const nm=k=>SV[k].svc, go=(m,s)=>`<div class="go">${m?`<b>${nm(m)}</b>${s?`<small>or ${nm(s)}</small>`:""}`:`<b>${nm(s)}</b><small>as a second option only</small>`}</div>`;
+  const row=(l,say,g)=>`<div class="mr"><div class="say"><i style="background:${LC[l]}"></i>${say}</div>${g}</div>`;
+  const areaCard=n=>{const q=Q[+Object.keys(SCORED).find(x=>SCORED[x]===n)];
+    return `<div class="mc"><h4>${n}</h4><p class="ask">${q.t}</p>${q.o.filter(o=>o[1]<20).map(o=>{const l=LV(o[1]);let g=go(...AREA[n][l]);
+      if(n==="Activity"&&l===0)g=`<div class="go"><b>${nm("ep")}</b><small>plus the ${nm("cls_ageing")} for falls or arthritis</small></div>`;
+      if(n==="Sleep and stress"&&l===0)g=`<div class="go"><b>${nm("remedial")}</b><small>plus a note to talk to their GP</small></div>`;
+      return row(l,o[0],g)}).join("")}</div>`};
+  const pq=Q[0].o.filter(o=>o[1]<20);
+  const pain=`<div class="ptab"><table><thead><tr><th>Type of pain</th>${pq.map(o=>`<th><i style="background:${LC[LV(o[1])]}"></i>${o[0]}</th>`).join("")}</tr></thead><tbody>${Q[1].o.filter(o=>o[1]!=="none").map(o=>`<tr><td>${o[0]}</td>${pq.map(f=>`<td>${go(...PAIN[o[1]][LV(f[1])])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  const cond=Q[6].o.filter(o=>!["none","diabetes"].includes(o[1])).map(o=>{const c=COND[o[1]];return `<div class="mr"><div class="say">${o[0]}</div>${go(c.m,c.also)}</div>`}).join("");
+  const EX=[["Back pain every day, everything else is fine",[3,3,0,0,0,0,[8],3,2]],["Diabetes, and struggling with eating",[0,6,0,1,0,3,[0],2,2]],["Cancer, and sleeping badly most days",[0,6,0,0,3,0,[2],2,2]],["A bit stiff, no health conditions",[0,6,1,0,0,0,[8],0,2]]];
+  const ex=EX.map(([t,a])=>{const r=calc(a,SAMPLE);return `<div class="ex"><p>${t}</p><div class="go"><b>${r.m.svc}</b>${r.also.length?`<small>Also shown: ${r.also.map(x=>x.svc).join(", ")}</small>`:""}</div></div>`}).join("");
+  $("#v-map").innerHTML=`<section class="map"><img class="deco d-c" src="data:image/webp;base64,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" alt=""><div class="wrap">
+  <img class="lg" src="${LOGO}" alt="Your Body Hub"><h2>How we choose where someone starts</h2>
+  <p class="sub">Every answer points to a service. The tool looks at their answers in this order, then shows one place to start and up to two other options.</p>
+  <ol class="order">
+    <li><b>Find the area that needs the most help</b><span>The lowest answer leads. If two are equal: pain, then activity, eating, movement and sleep.</span></li>
+    <li><b>Pain every day goes to Physiotherapy</b><span>Whatever type of pain it is, it gets assessed first.</span></li>
+    <li><b>Check for health conditions</b><span>If nothing is low, the condition leads. If something is low, the condition's service usually shows as another option.</span></li>
+    <li><b>Hands-on treatment waits</b><span>With a medical condition, Myotherapy and Remedial Massage can be another option but never the first step.</span></li>
+  </ol>
+  <h3>Pain</h3><p class="h3s">Depends on the type of pain and how often they have it.</p>${pain}
+  <h3>The other four areas</h3><p class="h3s">Their answer is on the left. Where they'd start is on the right.</p><div class="mgrid">${["Movement","Activity","Sleep and stress","Energy and eating"].map(areaCard).join("")}</div>
+  <h3>Health conditions</h3><p class="h3s">Where each one leads when none of their areas are low.</p>
+  <div class="mgrid"><div class="mc"><h4>Diabetes</h4><p class="ask">Always shows Exercise Physiology or Dietetics.</p>
+    <div class="mr"><div class="say">Eating is a low area</div>${go("diet","ep")}</div><div class="mr"><div class="say">Eating is fine</div>${go("ep","diet")}</div><div class="mr"><div class="say">Pain every day</div><div class="go"><b>${nm("physio")}</b><small>with Exercise Physiology or Dietetics next</small></div></div></div>
+  <div class="mc"><h4>Other conditions</h4><p class="ask">If they tick more than one, the first on the list leads.</p>${cond}</div></div>
+  <h3>Some examples</h3><p class="h3s">What the tool shows for these answers.</p><div class="exs">${ex}</div>
+  <div class="qs"><h3>For Tara and James to check</h3><p class="h3s">These are already working in the tool. We'll change any that aren't right.</p><ol>
+    <li>Should pain every day always start with Physiotherapy, even for muscle pain? Is there enough Physiotherapy availability for that?</li>
+    <li>With a medical condition, is it right that Myotherapy and Remedial Massage are never the first step?</li>
+    <li>When two areas are equally low, is this the right order: pain, activity, eating, movement, sleep?</li>
+    <li>For diabetes, should Dietetics lead when eating is a low area?</li>
+    <li>For a mild dip, is a class the right place to start, or should it be one-on-one?</li>
+    <li>For poor sleep or stress most days, are you happy with a note to talk to their GP?</li>
+    <li>For heart or lung conditions, cancer and neurological conditions, are the services above right?</li>
+  </ol></div></div></section>`;
+}
+mapView();
 function fillViews(){const r=done||calc(SAMPLE.ans,SAMPLE);$("#v-email").innerHTML=emailView(r);$("#v-alert").innerHTML=alertView(r);$("#v-flow").innerHTML=flowView(r)}
 function show(v){document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",t.dataset.v===v));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="v-"+v);window.scrollTo(0,0)}
 document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>show(t.dataset.v));
+if(location.hash==="#map")show("map");
 function reset(){step=0;ans=Array(9).fill(null);phase="q";render()}
 function open_(){$("#scrim").hidden=false;reset()}
 function close_(){$("#scrim").hidden=true}
@@ -446,6 +560,5 @@ $("#scrim").onclick=e=>{if(e.target.id==="scrim")close_()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#scrim").hidden)close_()});
 fillViews();
 </script>
-
 </body>
 </html>
