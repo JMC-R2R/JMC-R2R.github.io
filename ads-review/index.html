@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Competitor ads review · Ready to Rank</title>
+<style>
+@font-face{font-family:"Archivo";src:url("/operations/assets/Archivo-var.ttf") format("truetype");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Space Mono";src:url("/operations/assets/SpaceMono-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+:root{--bg:#0F0F12;--card:#1B1B21;--line:#2A2A32;--text:#fff;--soft:#B4B4BE;--accent:#17B4F0;--red:#FF8A8D;--green:#34D399;--amber:#FBBF24}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+body{background:var(--bg);color:var(--text);font:16px/1.55 Archivo,system-ui,sans-serif}
+main{max-width:920px;margin:0 auto;padding:48px 20px 80px}
+.k{font:12px "Space Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.05;font-weight:900;letter-spacing:-.02em;margin:10px 0 12px}
+h2{font-size:22px;font-weight:800;margin:44px 0 14px}p{color:var(--soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px;margin-top:24px}
+label{display:block;font-weight:700;font-size:14px;margin:16px 0 6px}label:first-child{margin-top:0}
+input,select,textarea{width:100%;font:inherit;color:#fff;background:#0F0F12;border:1px solid #4A4A56;border-radius:8px;padding:11px 12px}
+textarea{min-height:104px;resize:vertical}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.two label{margin-top:16px}
+small{display:block;color:var(--soft);font-size:13px;margin-top:6px}
+button{font:inherit;font-weight:800;border:0;border-radius:8px;padding:12px 20px;background:var(--accent);color:#04222E;cursor:pointer;margin-top:18px}
+button:disabled{opacity:.55;cursor:default}button.q{background:none;color:var(--soft);border:1px solid var(--line);font-weight:600;padding:8px 14px;margin:0}
+.msg{margin-top:14px;font-weight:600}.bad{color:var(--red)}.good{color:var(--green)}
+.row{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.row b{display:block}.row span{color:var(--soft);font-size:14px;overflow-wrap:anywhere}.acts{display:flex;gap:8px;flex-shrink:0}
+.st{font:12px "Space Mono",monospace;color:var(--amber)!important}.st.done{color:var(--green)!important}.st.failed{color:var(--red)!important}
+a.open{background:var(--accent);color:#04222E;font-weight:800;border-radius:8px;padding:8px 14px;text-decoration:none}
+#view{position:fixed;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
+@media(max-width:600px){.two{grid-template-columns:1fr;gap:0}.row{flex-direction:column;align-items:flex-start}}
+</style>
+</head>
+<body>
+<main id="wait"><p id="waitMsg" role="status">Loading...</p></main>
+<iframe id="view" title="Competitor ads review" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" allow="fullscreen" hidden></iframe>
+
+<main id="login" hidden>
+  <div class="k">Ready to Rank team</div><h1>Competitor ads review</h1><p>Sign in with your team login.</p>
+  <form class="card" id="loginForm">
+    <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+    <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
+    <button>Sign in</button>
+    <p style="margin-top:18px"><button type="button" class="q" id="mail">No password? Email me a sign-in link</button></p>
+    <div class="msg bad" id="loginMsg" role="alert"></div>
+  </form>
+</main>
+
+<main id="app" hidden>
+  <div class="k">Ready to Rank team</div><h1>Competitor ads review</h1>
+  <p>See which Facebook and Instagram ads a competitor keeps running, and what to test against them.</p>
+  <form class="card" id="reqForm">
+    <label for="client">Client</label><select id="client" required></select>
+    <label for="pages">Competitor pages, one per line</label>
+    <textarea id="pages" required placeholder="https://www.facebook.com/competitor" spellcheck="false"></textarea>
+    <small>Use a Facebook page link, an Ad Library link or a page ID. <span id="maxPages"></span></small>
+    <div class="two">
+      <div><label for="country">Country</label><select id="country"><option value="AU">Australia</option><option value="NZ">New Zealand</option><option value="GB">United Kingdom</option><option value="US">United States</option><option value="CA">Canada</option></select></div>
+      <div><label for="ads">Most ads per competitor</label><select id="ads"><option>10</option><option>25</option><option selected>50</option><option>100</option><option>200</option></select></div>
+    </div>
+    <small id="cost"></small>
+    <button id="go">Run review</button><div class="msg" id="reqMsg" role="status"></div>
+  </form>
+  <h2>Reviews</h2><div id="list"></div>
+  <p style="margin-top:28px"><button class="q" id="out">Sign out</button></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL="https://tjgrtrazyepvbcmmdhet.supabase.co",SB_KEY="sb_publishable_FeX9cGqiIHCfAlWA_yTJ9g_u_TM48T8",FN=SB_URL+"/functions/v1/ads-review";
+const $=id=>document.getElementById(id);
+const show=id=>["wait","login","app","view"].forEach(x=>$(x).hidden=x!==id);
+let sb,cfg,timer;
+
+async function call(body,token){
+  const r=await fetch(FN,{method:"POST",headers:{"content-type":"application/json",apikey:SB_KEY,...(token?{Authorization:"Bearer "+token}:{})},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error||"Something went wrong. Please try again.");
+  return j;
+}
+
+// Magic link: #<review id>.<token>. The report runs in a sandbox, so nothing in it can reach a team sign-in.
+async function openReport(id,token){
+  show("wait");$("waitMsg").textContent="Opening the report...";
+  try{
+    const o=await call({action:"open",id,token});
+    const r=await fetch(o.report); if(!r.ok) throw new Error("The report could not be opened. Please try again.");
+    const doc=new DOMParser().parseFromString(await r.text(),"text/html");
+    doc.querySelectorAll("video[data-video]").forEach(v=>{const u=o.videos[v.dataset.video]; if(u) v.setAttribute("src",u);});
+    const s=doc.createElement("script");
+    s.textContent='document.addEventListener("click",function(e){var a=e.target.closest(\'a[href^="#"]\');if(a){e.preventDefault();document.querySelector(a.getAttribute("href")).scrollIntoView({behavior:"smooth"})}})';
+    doc.body.appendChild(s);
+    document.title=o.client+" · Competitor ads review";
+    $("view").srcdoc="<!doctype html>"+doc.documentElement.outerHTML; show("view");
+  }catch(e){show("wait");$("waitMsg").textContent=e.message;}
+}
+
+function cost(){
+  const n=$("pages").value.split("\n").filter(x=>x.trim()).length||1;
+  $("cost").textContent="Sets aside up to A$"+(n*$("ads").value*cfg.est_usd_per_ad*cfg.aud_per_usd).toFixed(2)+" of the A$"+cfg.monthly_cap_aud+" monthly limit. A$"+Number(cfg.used||0).toFixed(2)+" used or set aside so far this month.";
+}
+const el=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!=null)n.textContent=x;return n;};
+
+async function load(){
+  const [{data,error},{data:used}]=await Promise.all([
+    sb.from("ca_reviews").select("id,created_at,client_name,pages,country,status,progress,error,ads_analysed,ads_found,cost_usd,requested_name,share_token").order("created_at",{ascending:false}).limit(50),
+    sb.rpc("ca_month_spend_aud")]);
+  cfg.used=used;cost();
+  const L=$("list");L.replaceChildren();
+  if(error){L.append(el("p","bad","The list could not be loaded. Refresh the page."));return;}
+  if(!data.length) L.append(el("p","","No reviews yet."));
+  data.forEach(r=>{
+    const row=el("div","row"),d=el("div"),a=el("div","acts");
+    d.append(el("b","",r.client_name+" vs "+r.pages.map(p=>p.label).join(", ")));
+    d.append(el("span","",[new Date(r.created_at).toLocaleDateString("en-AU"),r.country,r.requested_name,r.ads_analysed!=null?r.ads_analysed+" of "+r.ads_found+" ads read":null,"A$"+(r.cost_usd*cfg.aud_per_usd).toFixed(2)].filter(Boolean).join(" · ")));
+    d.append(el("br"),el("span","st "+r.status,r.status==="failed"?"Failed: "+(r.error||"no reason recorded"):r.status==="done"?"Ready":r.progress||"Waiting to start"));
+    if(r.status==="done"){
+      const link=location.origin+"/ads-review/#"+r.id+"."+r.share_token,o=el("a","open","Open");o.href=link;o.target="_blank";o.rel="noopener";
+      const c=el("button","q","Copy link");c.onclick=async()=>{try{await navigator.clipboard.writeText(link);c.textContent="Copied";}catch{prompt("Copy this link",link);}};
+      a.append(o,c);
+    }
+    row.append(d,a);L.append(row);
+  });
+  clearTimeout(timer);
+  if(data.some(r=>["queued","running"].includes(r.status))) timer=setTimeout(load,15000);
+}
+
+async function start(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){show("login");return;}
+  const {data:s}=await sb.from("ca_settings").select("*").maybeSingle();
+  if(!s){show("login");$("loginMsg").textContent="This login is not on the Ready to Rank team list.";return;}
+  cfg=s;$("maxPages").textContent="Up to "+s.max_pages+".";
+  const {data:cl}=await sb.from("tt_clients").select("slug,name").eq("active",true).order("name");
+  $("client").replaceChildren(new Option("Choose a client",""),...(cl||[]).map(c=>new Option(c.name,c.slug)));
+  const q=new URLSearchParams(location.search); // filled in by the Claude skill
+  if(q.get("client")) $("client").value=q.get("client");
+  if(q.get("pages")) $("pages").value=q.get("pages").split(",").join("\n");
+  if(q.get("country")) $("country").value=q.get("country").toUpperCase();
+  if(q.get("ads")) $("ads").value=q.get("ads");
+  if(!$("country").value) $("country").value="AU"; if(!$("ads").value) $("ads").value="50";
+  show("app");load();
+}
+
+$("loginForm").onsubmit=async e=>{e.preventDefault();$("loginMsg").className="msg bad";$("loginMsg").textContent="";
+  const {error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("pw").value});
+  if(error) $("loginMsg").textContent="That email and password did not match."; else start();};
+$("mail").onclick=async()=>{const m=$("loginMsg"),email=$("email").value.trim();
+  if(!email){m.className="msg bad";m.textContent="Type your work email first.";return;}
+  const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+"/ads-review/"}});
+  m.className=error?"msg bad":"msg good";m.textContent=error?"The link could not be sent. Check the email is your team one, or try again in a few minutes.":"Check your email for the sign-in link, and open it in this browser.";};
+$("out").onclick=async()=>{await sb.auth.signOut();location.reload();};
+$("pages").oninput=$("ads").onchange=cost;
+$("reqForm").onsubmit=async e=>{e.preventDefault();
+  const m=$("reqMsg"),b=$("go");b.disabled=true;m.className="msg";m.textContent="Starting...";
+  try{
+    const {data:{session}}=await sb.auth.getSession(); if(!session) throw new Error("Your sign-in has expired. Refresh the page and sign in again.");
+    const s=$("client");
+    await call({action:"request",client_slug:s.value,client_name:s.selectedOptions[0].text,country:$("country").value,ads_per_page:+$("ads").value,
+      pages:$("pages").value.split("\n").map(x=>x.trim()).filter(Boolean)},session.access_token);
+    m.className="msg good";m.textContent="Started. You can close this page. The link will be posted in Slack when it is ready.";$("pages").value="";
+  }catch(x){m.className="msg bad";m.textContent=x.message;}
+  b.disabled=false;load();};
+
+function route(){
+  const h=location.hash.match(/^#([0-9a-f-]{36})\.([0-9a-f]{48})$/);
+  if(h) return openReport(h[1],h[2]);
+  sb=sb||supabase.createClient(SB_URL,SB_KEY);start();
+}
+addEventListener("hashchange",route);route();
+</script>
+</body>
+</html>
