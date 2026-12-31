@@ -42,7 +42,9 @@ a.open{background:var(--accent);color:#04222E;font-weight:800;border-radius:8px;
   <form class="card" id="loginForm">
     <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
     <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
-    <button>Sign in</button><div class="msg bad" id="loginMsg" role="alert"></div>
+    <button>Sign in</button>
+    <p style="margin-top:18px"><button type="button" class="q" id="mail">No password? Email me a sign-in link</button></p>
+    <div class="msg bad" id="loginMsg" role="alert"></div>
   </form>
 </main>
 
@@ -142,9 +144,13 @@ async function start(){
   show("app");load();
 }
 
-$("loginForm").onsubmit=async e=>{e.preventDefault();$("loginMsg").textContent="";
+$("loginForm").onsubmit=async e=>{e.preventDefault();$("loginMsg").className="msg bad";$("loginMsg").textContent="";
   const {error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("pw").value});
   if(error) $("loginMsg").textContent="That email and password did not match."; else start();};
+$("mail").onclick=async()=>{const m=$("loginMsg"),email=$("email").value.trim();
+  if(!email){m.className="msg bad";m.textContent="Type your work email first.";return;}
+  const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+"/ads-review/"}});
+  m.className=error?"msg bad":"msg good";m.textContent=error?"The link could not be sent. Check the email is your team one, or try again in a few minutes.":"Check your email for the sign-in link, and open it in this browser.";};
 $("out").onclick=async()=>{await sb.auth.signOut();location.reload();};
 $("pages").oninput=$("ads").onchange=cost;
 $("reqForm").onsubmit=async e=>{e.preventDefault();
