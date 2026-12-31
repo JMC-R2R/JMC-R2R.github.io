@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Tools · Ready to Rank</title>
+<!-- Holds no client data or keys. To add a tool, copy one <article> block. Each tool does its own sign-in. -->
+<style>
+@font-face{font-family:"Archivo";src:url("/operations/assets/Archivo-var.ttf") format("truetype");font-weight:100 900;font-display:swap;}
+@font-face{font-family:"Space Mono";src:url("/operations/assets/SpaceMono-Regular.ttf") format("truetype");font-weight:400;font-display:swap;}
+@font-face{font-family:"Space Mono";src:url("/operations/assets/SpaceMono-Bold.ttf") format("truetype");font-weight:700;font-display:swap;}
+:root{--bg:#0F0F12;--surface:#17171C;--card:#1B1B21;--line:#2A2A32;--white:#fff;--text:#D8D8E0;--muted:#A6A6B2;--accent:#17B4F0;
+--mono:"Space Mono",ui-monospace,Menlo,monospace;--sans:"Archivo",system-ui,sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.5;padding-bottom:80px;-webkit-font-smoothing:antialiased;}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px;}
+.mast{border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(23,180,240,.09),rgba(23,180,240,0));}
+.mast .wrap{padding:44px 24px 36px;}
+.mast img{height:40px;display:block;margin-bottom:26px;}
+.crumb{font:700 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);}
+.crumb a{color:var(--accent);text-decoration:none;}
+h1{font-size:clamp(36px,5vw,58px);font-weight:900;letter-spacing:-.03em;line-height:1;color:var(--white);margin:12px 0 14px;}
+.lede{font-size:16px;color:var(--muted);max-width:60ch;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:16px;margin-top:40px;}
+article{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:14px;}
+h2{font-size:22px;font-weight:900;color:var(--white);letter-spacing:-.015em;}
+article p{font-size:14.5px;color:var(--text);}
+dl{font-size:13.5px;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;}
+dt{color:var(--muted);}dd{color:var(--text);}
+.open{align-self:flex-start;background:var(--accent);color:#04222E;font-weight:800;text-decoration:none;border-radius:7px;padding:11px 20px;}
+.claude{border-top:1px solid var(--line);padding-top:14px;}
+.claude b{display:block;font-size:13.5px;color:var(--white);margin-bottom:8px;}
+.say{display:flex;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:10px 12px;}
+.say code{font:13px/1.5 var(--mono);color:var(--text);flex:1;overflow-wrap:anywhere;}
+.say button{font:700 13px var(--sans);background:none;color:var(--white);border:1px solid #4A4A56;border-radius:6px;padding:7px 12px;cursor:pointer;flex:none;}
+a:focus-visible,button:focus-visible{outline:3px solid var(--white);outline-offset:2px;}
+</style>
+</head>
+<body>
+<header class="mast"><div class="wrap">
+  <img src="/operations/assets/r2r-logo.png" alt="Ready to Rank">
+  <div class="crumb"><a href="/operations/">Operations</a> / Tools</div>
+  <h1>Tools</h1>
+  <p class="lede">Things you run to get a result for a client. Open one here, or ask Claude to set it up for you.</p>
+</div></header>
+<main class="wrap"><div class="grid">
+
+  <article>
+    <h2>Competitor ads review</h2>
+    <p>See which Facebook and Instagram ads a competitor keeps running, what they say, and what to test against them.</p>
+    <dl>
+      <dt>You need</dt><dd>The competitor's Facebook page link</dd>
+      <dt>You get</dt><dd>A co-branded report by link, posted in Slack when it is ready</dd>
+      <dt>Sign in</dt><dd>Your team login, so each review shows who ran it</dd>
+    </dl>
+    <a class="open" href="/ads-review/">Open</a>
+    <div class="claude"><b>Or use Claude Code</b>
+      <div class="say"><code>Review competitor Meta ads for [client] against [competitor]</code><button type="button">Copy</button></div>
+    </div>
+  </article>
+
+</div></main>
+<script>
+document.querySelectorAll(".say button").forEach(b=>b.onclick=async()=>{
+  const t=b.previousElementSibling;
+  try{await navigator.clipboard.writeText(t.textContent);b.textContent="Copied";}
+  catch{getSelection().selectAllChildren(t);b.textContent="Press Cmd+C";}
+  setTimeout(()=>b.textContent="Copy",2000);
+});
+</script>
+</body>
+</html>
